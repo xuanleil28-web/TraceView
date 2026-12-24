@@ -1,0 +1,25 @@
+{
+  "weights": {
+    "arm2.safetensors": "2fedbeee6ef861afabd9fb66adbdf39e690e5e2dd1c665bf67c1af8637a1359f",
+    "arm3.safetensors": "9248db377cbc73618c9086d0f426ce7274d5bf011f178742f64e295c899c1baa",
+    "blockgate.npz": "db2b8016f3206531ab150e7c8eae9d209b9a951b1dc67e1ade50cc594a856539",
+    "exp27.safetensors": "e561f3424eae0a1a19d413623527b00d9ddf18ef55c1026ed9a3d38d6e88ab37",
+    "exp41_aux_42.safetensors": "c0325ec287d2f5439e156d1764ef99ef42caf3f6b00b887ef405fb80f03b5e3a",
+    "exp42_cons_42.safetensors": "d025cd86180c0d03c7857137086f2ddf8cf537f33ae94250cfa85dadfe7cad17",
+    "exp44_ce.safetensors": "04513fdbe1ae97f44db74f1937435cb620f351353692fde507e7578154786fa3",
+    "exp50_cons_cons_123.safetensors": "461b6621034f9f28ac7a4723519a6b372bd2f465f68d8b1cd4f78d6766adb273",
+    "exp50_cons_cons_7.safetensors": "f6aba03fcb69e4282d4c92c4c1d510aadc4b1f6a9e5d08ce11a4dbd776bc5cde",
+    "exp50_full_aux_123.safetensors": "ce48292561cacb84e047fbda60e1ecf6a91ce6f6f7845568565d91c7a8650478",
+    "exp50_full_aux_7.safetensors": "7ca0814b795ae798cd47f8edaef1ce66655acd6628b85369232845918c723336",
+    "head.safetensors": "e7b549f50f6fcfd3d012cb83c618b047096f5184200bf16405da734e68719ed2",
+    "screen.npz": "d9c36a6022ad210a18dc77424354c9a3ee9f68c715f02fa2b0145a96a3138891",
+    "spatial.safetensors": "4e4df443119a376bec3e46af9ba2c2c083c6ab550c3944eba2d204f6a16b757d",
+    "tune6.safetensors": "28c90a3d90a677797c6c17326862447fcc5060fd3a7cbf9c983960b71ff71aa9"
+  },
+  "external": {
+    "src.zip": "bf5dd67d101410db7406ac0d9237ea10ff5dcf387b2071282fa438e1a5012827",
+    "fused_opensdi.pth": "7e527d49080a773641cf96915b4b3fa12d571c5b87f35c527f13ab82f148364c",
+    "model.safetensors": "1ddf6dbc7f0753fc4dfec5db5fa474acfd1ac6f67f466d6a976780c30b3a1b23"
+  },
+  "commit": "e8580ebad33decf0787a96133af4fafee640e024"
+}

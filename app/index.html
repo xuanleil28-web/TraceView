@@ -1,0 +1,150 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TraceView SDXL · AI 编辑检测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172439;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}main,header{max-width:1440px;margin:auto;padding:0 4vw}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{height:75px}header b{font-size:23px;letter-spacing:-1px}header svg{vertical-align:middle;margin-right:10px}header span{font-size:13px;color:#637182}h1{font-size:26px;margin:0 0 3px;letter-spacing:-.7px}p{margin:3px 0;color:#596b81}button,select{cursor:pointer;font:inherit;font-weight:500;border:1px solid #dae0e9;border-radius:9px;background:white;color:inherit;padding:8px 13px}button:hover{border-color:#539090;background:#edf9f7}button:disabled{opacity:.5;cursor:wait}.primary{background:#096d66;color:white;border-color:#096d66;padding:10px 20px}.primary:hover{background:#09534e}nav{margin:19px 0 22px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}section,aside{background:white;border:1px solid #dee4ed;border-radius:17px;overflow:hidden}section{display:flex;flex-direction:column}aside{padding:22px}.bar{padding:14px 17px}.stage{position:relative;background:#111a26;display:grid;place-items:center;overflow:hidden;min-height:380px;height:min(58vh,680px);flex:1;touch-action:none;cursor:grab}.stage.over{outline:4px solid #2ab8ad;outline-offset:-6px}.stage canvas{position:absolute;max-height:100%;max-width:100%;width:auto;height:auto;transform-origin:center;user-select:none}.stage div{color:#c9d7e5;text-align:center;padding:40px 30px;border:1px dashed #58687b;border-radius:16px;max-width:90%;cursor:pointer}.stage strong{font-size:18px}small,.muted{color:#67768b;font-size:12px}h2{font-size:15px;margin:0 0 12px}.verdict{background:#f0f5f6;padding:15px;border-radius:12px;margin:0 0 13px}.verdict strong{font-size:19px}.verdict p{font-size:13px;margin-top:6px}.tag{font-size:12px;background:#f0f3f6;padding:3px 9px;border-radius:7px}aside .row{margin:10px 0}hr{border:none;border-top:1px solid #e6ebf0;margin:20px 0}input{accent-color:#08776c;vertical-align:middle}input[type=range]{width:120px}i{display:inline-block;width:12px;height:12px;background:#fc5546;border-radius:3px;margin:0 6px 0 4px;vertical-align:middle}.hatch{background:repeating-linear-gradient(135deg,#ca8100 0 2px,#ffe5a5 2px 4px)}.num{font:600 15px Consolas,monospace}.smallbtn{padding:5px 10px;font-size:13px}summary,label{cursor:pointer}details{font-size:13px;color:#52637a;margin-top:14px}#name{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px}.downloads button{font-size:13px;padding:8px}footer{padding:16px 0 25px;color:#67768b;font-size:12px}.light{background:#def5ef;color:#096d66}#status{padding:6px 12px;border-radius:20px}.error{color:#9c2925;background:#ffe8df;padding:9px 14px;border-radius:10px;margin-bottom:12px}[hidden]{display:none!important}@media(max-width:940px){.grid{grid-template-columns:1fr}.stage{min-height:370px}.bar{padding:12px}header{height:auto;padding-top:15px}nav{margin:14px 0}header span{font-size:11px}}
+</style>
+<header><b><svg width="33" height="33" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#096d66"/><path d="M8 15V9H14 M20 9H26V15 M26 19V25H20 M14 25H8V19 M11 17H23" stroke="white" stroke-width="2.2" fill="none"/></svg>TraceView</b><div class="row"><span id="status" class="light" role="status">正在连接模型</span><button class="smallbtn" id="quit">退出服务</button></div></header>
+<main><nav><div><h1>AI 局部编辑检测</h1><p id="subtitle">SDXL 专用版 · 单图本地推理</p></div><div class="row"><select id="sample" aria-label="选择开发样例"><option value="">查看开发样例</option><option value="edited25181">列车 · 编辑图</option><option value="original25181">列车 · 同源原图</option><option value="edited109798">甜甜圈 · 编辑图</option><option value="original109798">甜甜圈 · 同源原图</option><option value="compressed">甜甜圈 · JPEG90</option></select><button class="primary" id="pick">＋ 选择图片</button><input hidden type=file id="file" accept="image/png,image/jpeg,image/webp,image/bmp"></div></nav>
+<div class="error" hidden id="err" role="alert"></div>
+<div class="grid"><section><div class="row bar"><b id="name">图像预览</b><span class="muted" id="size">PNG / JPG / WebP / BMP</span></div>
+<div class="stage" id="stage"><canvas id="view" hidden></canvas><div id="empty"><strong>拖入图片或点击选择</strong><br>也可粘贴截图 · 最大 25 MB</div></div>
+<div class="row bar"><div class="row"><button class="smallbtn" id="compare">按住看原图</button><label>透明度 <input aria-label="遮罩不透明度" type="range" id="alpha" min="0" max="100" value="55"></label></div><div><button id="minus" class="smallbtn">−</button> <button class="smallbtn" id="zoom">100%</button> <button class="smallbtn" id="plus">＋</button></div></div>
+</section>
+<aside><h2>整图判断</h2><div class="verdict" id="panel"><strong id="verdict">等待检测</strong><p id="note">模型加载后，选择一张图片开始检测。</p></div>
+<div class="row">SDXL 编辑筛查 <span class="tag" id="screen">—</span></div><div class="row">局部证据辅助判断 <span class="tag" id="check">—</span></div>
+<hr><h2>定位图层</h2><div class="row"><label><input type=checkbox id="core" checked><i></i>重点复核区</label><span class="num" id="pc">—</span></div>
+<div class="row"><label><input type=checkbox id="extra" checked><i class="hatch"></i>可疑区</label><span class="num" id="pe">—</span></div><p class="muted" id="hint">占比表示画面面积。斜纹区误报较多。</p>
+<div id="audit" style="border-radius:8px;background:#eef5fa;margin:10px 0;padding:10px;font-size:13px" hidden></div><label id="suppbox" hidden><input type="checkbox" id="supplement" checked> 包含微调补充区域</label><div id="verifybox" hidden><button class="smallbtn" id="verify">翻转复核</button><label hidden id="stablelabel"><input type="checkbox" id="stable"> 只看两次都命中的区域</label><div class="muted" id="repeat"></div></div><hr><h2>导出结果</h2><div class="downloads"><button id="overlay">叠加预览 PNG</button><button id="json">检测记录 JSON</button><button id="savecore">重点区掩码</button><button id="saveextra">可疑区掩码</button></div>
+<button id="save" class="primary" style="width:100%;margin-top:10px">保存全部到项目目录</button><div class="muted" style="overflow-wrap:anywhere" id="saved" role="status"></div><details><summary>模型与阈值</summary><div id="tech">筛查 Exp73 · 复核 Exp63 · 定位 Exp76</div></details></aside></div>
+<footer>TraceView SDXL 1.1　·　仅供辅助复核。背景重建可能触发报警，小区域和压缩图容易漏检。本版仅针对 SDXL 开发，结果不适用于其他生成器。</footer></main>
+<script>
+const samples=null;
+const $=id=>document.getElementById(id),view=$('view'),ctx=view.getContext('2d'),stage=$('stage');
+let fullPrediction,basePrediction,initial,stableData;let ready=!!samples,busy=false,data=null,photo,mask={},scale=1,dx=0,dy=0,drag=null,hold=false,stopped=false;
+function status(s){$('status').textContent=s}
+function controls(){$('supplement').disabled=busy;$('save').disabled=!data||busy;for(let id of ['pick','sample'])$(id).disabled=!ready||busy;for(let b of document.querySelectorAll('.downloads button'))b.disabled=!data||busy}
+function error(s){$('err').hidden=!s;$('err').textContent=s}
+function zoom(z){scale=Math.max(1,Math.min(6,z));if(scale===1)dx=dy=0;let mx=Math.max(0,(view.offsetWidth*scale-stage.clientWidth)/2),my=Math.max(0,(view.offsetHeight*scale-stage.clientHeight)/2);dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));view.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';$('zoom').textContent=Math.round(scale*100)+'%'}
+function draw(){
+ if(!data)return;ctx.drawImage(photo,0,0);if(hold)return;
+ ctx.globalAlpha=+$('alpha').value/100;
+ for(let key of ['extra','core'])if($(key).checked)ctx.drawImage(mask[key],0,0,view.width,view.height);ctx.globalAlpha=1
+}
+function make(im,key){
+ let c=document.createElement('canvas');c.width=c.height=384;
+ let x=c.getContext('2d');x.drawImage(im,0,0);let v=x.getImageData(0,0,384,384),a=v.data;
+ for(let p=0;p<a.length;p+=4){let n=p/4,on=a[p];a[p]=255;a[p+1]=key==='core'?66:192;a[p+2]=key==='core'?50:22;a[p+3]=!on?0:key==='core'?255:(n%384+Math.floor(n/384))%6<3?255:60}
+ x.putImageData(v,0,0);return c
+}
+async function load(k,file){
+ if(!ready||busy)return;if(file&&file.size>25*1024**2)return error('文件超过 25 MB');
+ busy=true;controls();error('');$('saved').textContent='';status('检测中…');$('empty').textContent='正在分析整图和局部区域…';$('empty').hidden=false;view.hidden=true;
+ try{
+ let r=samples?samples[k]:await (await fetch('/'+(k||'detect'),{method:'POST',headers:{'X-TraceView':'1'},body:file||null})).json();
+ if(r.error)throw Error(r.error);
+ let ims=await Promise.all(['photo','core','extra'].map(async id=>{let i=new Image();i.src=r[id];await i.decode();return i}));
+ photo=ims[0];mask={core:make(ims[1],'core'),extra:make(ims[2],'extra')};data=r;
+ initial=r;stableData=null;$('stable').checked=false;$('stablelabel').hidden=true;$('verify').hidden=false;$('repeat').textContent='';
+ $('verifybox').hidden=!!samples||r.meta.width!==photo.width||r.meta.height!==photo.height;
+ let m=r.meta;
+ fullPrediction=r;r.rendered=mask;
+ $('supplement').checked=true;$('suppbox').hidden=true;
+ if(r.added){
+  let add=new Image();add.src=r.added;await add.decode();
+  let can=document.createElement('canvas');can.width=can.height=384;
+  let c=can.getContext('2d');c.drawImage(ims[2],0,0);c.globalCompositeOperation='difference';c.drawImage(add,0,0);
+  let bits=c.getImageData(0,0,384,384).data,count=0;
+  for(let i=0;i<bits.length;i+=4)count+=bits[i]>0;
+  basePrediction={...r,extra:can.toDataURL(),rendered:{...mask,extra:make(can,'extra')},meta:{...m,extra:count/147456,mode:'without-supplement'}};
+  $('suppbox').hidden=Math.abs(m.extra-count/147456)<1e-8;
+ }
+ let z=m.audit;$('audit').hidden=!z;
+ if(z)$('audit').textContent=(z.split==='training'?'训练图':'开发图')+' #'+z.id+' · 初次完整预测（含补充，不随切换变化） '+(!z.pred?'未画出区域':!z.tp?'定位错位':'有重合')+' ｜ F1 '+z.f1.toFixed(3)+' ｜ 精确率 '+(100*z.precision).toFixed(1)+'% ｜ 召回率 '+(100*z.recall).toFixed(1)+'%';
+ view.width=photo.width;view.height=photo.height;
+ $('name').textContent=file?file.name:$('sample').selectedOptions[0].text;
+ $('size').textContent=m.width+' × '+m.height+'　'+m.seconds.toFixed(2)+' s';
+ let n=Number(m.alert)+Number(m.confirm);
+ $('verdict').textContent=m.alert?'检出 SDXL 编辑迹象':(m.confirm?'局部证据待复核':'未发现充分证据');
+ $('panel').style.background=['#e3f5ef','#fff3d7','#ffebe6'][n];
+ $('note').textContent=['仍可能漏检，请结合局部区域检查。','两路判断不一致。整图重建也可能触发报警。','两路模型均报警，仍需核对定位是否准确。'][n];
+ $('screen').textContent=m.alert?'检出':'未检出';$('check').textContent=m.confirm?'检出':'未检出';
+ $('pc').textContent=(m.core*100).toFixed(2)+'%';$('pe').textContent=(m.extra*100).toFixed(2)+'%';
+ $('hint').textContent=(!m.core?(m.extra?'仅发现可疑区域。':'未找到可定位区域。'):'')+'占比为预测面积。斜纹区误报较多。';
+ $('tech').textContent='Exp73 筛查分数 '+m.screen.toExponential(3)+'，阈值 '+m.threshold.toExponential(3)+'。Exp63 '+m.route+'分支，距阈值 '+m.margin.toFixed(3)+'。分数不代表概率。Exp76 · 128 × 128 评分网格，导出 384 × 384 掩码。'+m.device+(m.scaled?'。大图残差分支已缩放。':'');
+ $('core').checked=$('extra').checked=true;hold=false;view.hidden=false;zoom(1);draw()
+ }catch(e){error(e.message);view.hidden=!data}
+ finally{busy=false;controls();$('empty').hidden=!!data;$('empty').textContent='点击重新选择图片';status(samples?'离线样例回放':'SDXL · GPU 已就绪')}
+}
+$('supplement').onchange=()=>{
+ initial=$('supplement').checked?fullPrediction:basePrediction;
+ $('stable').checked=false;$('stablelabel').hidden=true;$('verify').hidden=!$('supplement').checked;
+ $('repeat').textContent='';$('saved').textContent='';layerMode()
+};
+function layerMode(){
+ data=$('stable').checked?stableData:initial;
+ mask=data.rendered||initial.rendered;
+ $('pc').textContent=(data.meta.core*100).toFixed(2)+'%';$('pe').textContent=(data.meta.extra*100).toFixed(2)+'%';
+ $('hint').textContent=$('stable').checked?'当前显示两次预测的交集，可能遗漏真实编辑。':'占比为预测面积。斜纹区误报较多。';
+ draw()
+}
+$('stable').onchange=layerMode;
+$('verify').onclick=async()=>{
+ if(busy||!initial)return;
+ busy=true;controls();$('verify').disabled=true;$('repeat').textContent='正在对翻转图推理…';
+ try{
+ const c=document.createElement('canvas');c.width=photo.width;c.height=photo.height;
+ let x=c.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(photo,0,0);
+ const file=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+ let second=await (await fetch('/detect',{method:'POST',headers:{'X-TraceView':'1'},body:file})).json();
+ if(second.error)throw Error(second.error);
+ const pixels=async(src,flip)=>{
+  let a=new Image();a.src=src;await a.decode();let t=document.createElement('canvas');t.width=t.height=384;let b=t.getContext('2d');
+  if(flip){b.translate(384,0);b.scale(-1,1)}b.drawImage(a,0,0);return b.getImageData(0,0,384,384).data
+ };
+ let [a,b,u,v]=await Promise.all([pixels(initial.core,false),pixels(initial.extra,false),pixels(second.core,true),pixels(second.extra,true)]);
+ initial.rendered=mask;
+ let m=second.meta;
+ stableData={rendered:{},meta:{...initial.meta,mode:'flip-intersection',flipAlert:m.alert,flipConfirm:m.confirm,flipSeconds:m.seconds}};
+ for(let k of ['core','extra']){
+  let t=document.createElement('canvas');t.width=t.height=384;let z=t.getContext('2d');let image=z.createImageData(384,384),count=0;
+  for(let i=0;i<a.length;i+=4){
+   let core=a[i]&&u[i],keep=k==='core'?core:(!core&&(a[i]||b[i])&&(u[i]||v[i]));
+   if(keep){image.data[i]=image.data[i+1]=image.data[i+2]=255;count++}image.data[i+3]=255
+  }
+  z.putImageData(image,0,0);stableData[k]=t.toDataURL();stableData.rendered[k]=make(t,k);stableData.meta[k]=count/(384*384)
+ }
+ $('verify').hidden=true;$('stablelabel').hidden=false;$('stable').checked=true;layerMode();
+ $('repeat').textContent='翻转图筛查'+(m.alert?'检出':'未检出')+'，复核'+(m.confirm?'检出':'未检出')+'。上方整图判断沿用输入图。'
+ }catch(e){$('repeat').textContent=e.message}finally{busy=false;controls();$('verify').disabled=false}
+};
+function choose(f){if(f&&!samples){$('sample').value='';load('',f)}}
+$('pick').onclick=$('empty').onclick=()=>{if(!samples&&ready)$('file').click()};$('file').onchange=e=>{choose(e.target.files[0]);e.target.value=''};
+$('sample').onchange=e=>{if(e.target.value)load(e.target.value)};
+window.ondragover=e=>{e.preventDefault();stage.classList.add('over')};window.ondragleave=()=>stage.classList.remove('over');window.ondrop=e=>{e.preventDefault();stage.classList.remove('over');choose(e.dataTransfer.files[0])};
+window.onpaste=e=>choose(e.clipboardData.files[0]);
+for(let id of ['alpha','extra','core'])$(id).oninput=draw;
+$('plus').onclick=()=>zoom(scale*1.25);$('minus').onclick=()=>zoom(scale/1.25);$('zoom').onclick=()=>zoom(1);
+stage.onwheel=e=>{if(data){e.preventDefault();zoom(scale*(e.deltaY<0?1.2:1/1.2))}};
+stage.onpointerdown=e=>{if(data){drag=[e.clientX-dx,e.clientY-dy];stage.setPointerCapture(e.pointerId)}};
+stage.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];zoom(scale)}};
+$('compare').onpointerdown=()=>{hold=true;draw()};window.onpointerup=window.onpointercancel=window.onblur=()=>{drag=null;if(hold){hold=false;draw()}};
+function download(n,url){let a=document.createElement('a');a.download='TraceView_'+Date.now()+'_'+n;a.href=url;a.click()}
+$('overlay').onclick=()=>download('overlay.png',view.toDataURL());
+$('json').onclick=()=>download('result.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...data.meta,source:$('name').textContent},null,2)));
+for(let k of ['core','extra'])$('save'+k).onclick=()=>download(k+'.png',data[k]);
+$('save').onclick=async()=>{
+ $('save').disabled=true;
+ try{
+ let obj={meta:{...data.meta,source:$('name').textContent,showCore:$('core').checked,showExtra:$('extra').checked,opacity:+$('alpha').value},core:data.core,extra:data.extra,overlay:view.toDataURL()};
+ let ans=await (await fetch('/save',{method:'POST',headers:{'X-TraceView':'1'},body:JSON.stringify(obj)})).json();
+ $('saved').textContent=ans.error||'已保存到 '+ans.path
+ }catch(e){$('saved').textContent='保存失败，请检查本机服务。'}finally{controls()}
+};
+$('quit').onclick=async()=>{if(busy)return;stopped=true;ready=false;controls();status('已退出服务');$('quit').hidden=true;await fetch('/stop',{method:'POST',headers:{'X-TraceView':'1'}})};
+async function poll(){
+ if(stopped)return;
+ try{let x=await (await fetch('/status')).json();if(x.status==='error')throw Error('模型加载失败，请检查启动窗口。');ready=x.status==='ready';controls();if(ready){status('SDXL · GPU 已就绪');$('note').textContent='选择图片或开发样例。';return}status('加载模型中，首次约 1 分钟');setTimeout(poll,1200)}
+ catch(e){error('请检查 TraceView 启动窗口并重新启动。');status('连接中断')}
+}
+controls();if(samples){$('save').hidden=true;$('pick').hidden=$('quit').hidden=true;$('subtitle').textContent='真实推理记录回放 · 仅提供五个预置样例';$('sample').value='compressed';load('compressed')}else{$('sample').querySelector('[value=compressed]').remove();poll()}
+</script></html>
