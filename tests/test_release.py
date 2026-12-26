@@ -21,15 +21,29 @@ class ReleaseTests(unittest.TestCase):
             ast.parse(path.read_text("utf8"))
 
     def test_inventory(self):
-        self.assertEqual(len(assets.MANIFEST["weights"]), 15)
+        self.assertEqual(len(assets.MANIFEST["weights"]), 17)
         self.assertEqual(
             set(assets.MANIFEST["external"]),
-            {"src.zip", "model.safetensors", "fused_opensdi.pth"},
+            {
+                "src.zip",
+                "model.safetensors",
+                "fused_opensdi.pth",
+                "dinov2_vits14_pretrain.pth",
+                "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth",
+            },
         )
         for group in ("weights", "external"):
             for name, digest in assets.MANIFEST[group].items():
                 self.assertEqual(name, Path(name).name)
                 self.assertRegex(digest, "^[a-f0-9]{64}$")
+
+    def test_legacy_assets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            index = dict(weights={name: "" for name in assets.NEW}, external={})
+            with patch.multiple(assets, WEIGHTS=Path(folder), MANIFEST=index):
+                assets.check(legacy=True)
+                with self.assertRaisesRegex(SystemExit, "Missing"):
+                    assets.check(legacy=False)
 
     def test_integrity(self):
         with tempfile.TemporaryDirectory() as folder:

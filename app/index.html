@@ -12,11 +12,11 @@
 </section>
 <aside><h2>整图判断</h2><div class="verdict" id="panel"><strong id="verdict">等待检测</strong><p id="note">模型加载后，选择一张图片开始检测。</p></div>
 <div class="row">SDXL 编辑筛查 <span class="tag" id="screen">—</span></div><div class="row">局部证据辅助判断 <span class="tag" id="check">—</span></div>
-<hr><h2>定位图层</h2><div class="row"><label><input type=checkbox id="core" checked><i></i>重点复核区</label><span class="num" id="pc">—</span></div>
-<div class="row"><label><input type=checkbox id="extra" checked><i class="hatch"></i>可疑区</label><span class="num" id="pe">—</span></div><p class="muted" id="hint">占比表示画面面积。斜纹区误报较多。</p>
-<div id="audit" style="border-radius:8px;background:#eef5fa;margin:10px 0;padding:10px;font-size:13px" hidden></div><label id="suppbox" hidden><input type="checkbox" id="supplement" checked> 包含微调补充区域</label><div id="verifybox" hidden><button class="smallbtn" id="verify">翻转复核</button><label hidden id="stablelabel"><input type="checkbox" id="stable"> 只看两次都命中的区域</label><div class="muted" id="repeat"></div></div><hr><h2>导出结果</h2><div class="downloads"><button id="overlay">叠加预览 PNG</button><button id="json">检测记录 JSON</button><button id="savecore">重点区掩码</button><button id="saveextra">可疑区掩码</button></div>
+<hr><h2>定位图层</h2><div class="row"><label><input type=checkbox id="core" checked><i></i>精细定位区</label><span class="num" id="pc">—</span></div>
+<div class="row"><label><input type=checkbox id="extra" checked><i class="hatch"></i>扩展复核区</label><span class="num" id="pe">—</span></div><p class="muted" id="hint">占比表示画面面积。两层合并为宽覆盖，斜纹仅表示新增面积。</p>
+<div id="audit" style="border-radius:8px;background:#eef5fa;margin:10px 0;padding:10px;font-size:13px" hidden></div><label id="suppbox" hidden><input type="checkbox" id="supplement" checked> 包含微调补充区域</label><div id="verifybox" hidden><button class="smallbtn" id="verify">翻转复核</button><label hidden id="stablelabel"><input type="checkbox" id="stable"> 只看两次都命中的区域</label><div class="muted" id="repeat"></div></div><hr><h2>导出结果</h2><div class="downloads"><button id="overlay">叠加预览 PNG</button><button id="json">检测记录 JSON</button><button id="savecore">精细区掩码</button><button id="saveextra">扩展复核区掩码</button></div>
 <button id="save" class="primary" style="width:100%;margin-top:10px">保存全部到项目目录</button><div class="muted" style="overflow-wrap:anywhere" id="saved" role="status"></div><details><summary>模型与阈值</summary><div id="tech">筛查 Exp73 · 复核 Exp63 · 定位 Exp76</div></details></aside></div>
-<footer>TraceView SDXL 1.1　·　仅供辅助复核。背景重建可能触发报警，小区域和压缩图容易漏检。本版仅针对 SDXL 开发，结果不适用于其他生成器。</footer></main>
+<footer>TraceView SDXL　·　仅供辅助复核。背景重建可能触发报警，小区域和压缩图容易漏检。本版仅针对 SDXL 开发，结果不适用于其他生成器。</footer></main>
 <script>
 const samples=null;
 const $=id=>document.getElementById(id),view=$('view'),ctx=view.getContext('2d'),stage=$('stage');
@@ -69,8 +69,8 @@ async function load(k,file){
  $('note').textContent=['仍可能漏检，请结合局部区域检查。','两路判断不一致。整图重建也可能触发报警。','两路模型均报警，仍需核对定位是否准确。'][n];
  $('screen').textContent=m.alert?'检出':'未检出';$('check').textContent=m.confirm?'检出':'未检出';
  $('pc').textContent=(m.core*100).toFixed(2)+'%';$('pe').textContent=(m.extra*100).toFixed(2)+'%';
- $('hint').textContent=(!m.core?(m.extra?'仅发现可疑区域。':'未找到可定位区域。'):'')+'占比为预测面积。斜纹区误报较多。';
- $('tech').textContent='Exp73 筛查分数 '+m.screen.toExponential(3)+'，阈值 '+m.threshold.toExponential(3)+'。Exp63 '+m.route+'分支，距阈值 '+m.margin.toFixed(3)+'。分数不代表概率。Exp76 · 128 × 128 评分网格，导出 384 × 384 掩码。'+m.device+(m.scaled?'。大图残差分支已缩放。':'');
+ $('hint').textContent=(!m.core?(m.extra?'仅发现扩展复核区域。':'未找到可定位区域。'):'')+'占比为预测面积。两层合并为宽覆盖，斜纹仅表示新增面积。';
+ $('tech').textContent=m.version+' · '+m.localization+' · '+m.peakMiB+' MiB · Exp73 筛查分数 '+m.screen.toExponential(3)+'，阈值 '+m.threshold.toExponential(3)+'。Exp63 '+m.route+'分支，距阈值 '+m.margin.toFixed(3)+'。分数不代表概率。基础定位 · 128 × 128 评分网格，导出 384 × 384 掩码。'+m.device+(m.scaled?'。大图残差分支已缩放。':'');
  $('core').checked=$('extra').checked=true;hold=false;view.hidden=false;zoom(1);draw()
  }catch(e){error(e.message);view.hidden=!data}
  finally{busy=false;controls();$('empty').hidden=!!data;$('empty').textContent='点击重新选择图片';status(samples?'离线样例回放':'SDXL · GPU 已就绪')}
@@ -84,7 +84,7 @@ function layerMode(){
  data=$('stable').checked?stableData:initial;
  mask=data.rendered||initial.rendered;
  $('pc').textContent=(data.meta.core*100).toFixed(2)+'%';$('pe').textContent=(data.meta.extra*100).toFixed(2)+'%';
- $('hint').textContent=$('stable').checked?'当前显示两次预测的交集，可能遗漏真实编辑。':'占比为预测面积。斜纹区误报较多。';
+ $('hint').textContent=$('stable').checked?'当前显示两次预测的交集，可能遗漏真实编辑。':'占比为预测面积。两层合并为宽覆盖，斜纹仅表示新增面积。';
  draw()
 }
 $('stable').onchange=layerMode;

@@ -11,10 +11,21 @@ EXTERNAL = Path(
 MANIFEST = json.loads((HERE / "manifest.json").read_text("utf8"))
 
 
-def check():
+NEW = {
+    "regions.npz",
+    "visual.safetensors",
+    "dinov2_vits14_pretrain.pth",
+    "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth",
+}
+LEGACY = os.getenv("TRACEVIEW_LEGACY") == "1"
+
+
+def check(legacy=LEGACY):
     errors = []
     for folder, group in [(WEIGHTS, "weights"), (EXTERNAL, "external")]:
         for name, expected in MANIFEST[group].items():
+            if legacy and name in NEW:
+                continue
             path = folder / name
             if not path.is_file():
                 errors.append(f"Missing {group}/{name}")

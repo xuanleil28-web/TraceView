@@ -19,7 +19,7 @@ os.environ.update(
     DO_NOT_TRACK="1",
     TORCHDYNAMO_DISABLE="1",
 )
-from assets import WEIGHTS as S, check
+from assets import WEIGHTS as S, check, LEGACY
 from safetensors.torch import load_file
 import backbone as fused
 import numpy as np
@@ -124,7 +124,7 @@ def refine(model, branch, external, residual, detail, witness):
     z = F.pad(z[1:, 1:][None, None], (0, 1, 0, 1), "replicate")[0, 0].cpu().numpy()
     if not np.isfinite(z).all() or not np.isfinite(score):
         raise ValueError("Invalid maps")
-    return score, z
+    return score, z, maps.cpu().numpy()
 
 
 class Engine:
@@ -132,6 +132,11 @@ class Engine:
         check()
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA-enabled PyTorch required")
+        self.localizer = None
+        if not LEGACY:
+            from regions import Localizer
+
+            self.localizer = Localizer()
         self.ext = fused.build()
         self.fuser = load(head(), S / "head.safetensors")
         self.spatial = load(head(), S / "spatial.safetensors")
@@ -153,6 +158,7 @@ class Engine:
 
     @torch.inference_mode()
     def predict(self, img):
+        torch.cuda.reset_peak_memory_stats()
         start = time.perf_counter()
         native = img.copy()
         native.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
@@ -218,14 +224,20 @@ class Engine:
             else np.median([(s - t) / d for s, (t, d) in zip(logits, config["stats"])])
             - config["cons"]
         )
-        screen, z = refine(self, (a[0, 0], b[0, 2]), ext, r[0, 0], hi, witness)
+        screen, z, maps = refine(self, (a[0, 0], b[0, 2]), ext, r[0, 0], hi, witness)
         strict, total = z > 2, z > 0
         added = np.zeros_like(total)
         if screen > 0:
             added = (self.aux(inp(384)).softmax(1)[0, 1].cpu().numpy() > 0.5) & ~total
             total |= added
+        rule = "legacy"
+        if self.localizer is not None:
+            strict, total, rule = self.localizer.predict(img, maps, total, strict)
+            added = None
         meta = dict(
-            version="TraceView SDXL 1.1",
+            version="TraceView SDXL 1.1 (legacy)" if LEGACY else "TraceView SDXL 1.2",
+            localization=rule,
+            peakMiB=round(torch.cuda.max_memory_allocated() / 2**20),
             width=img.width,
             height=img.height,
             device=torch.cuda.get_device_name(),
@@ -252,7 +264,7 @@ def analyze(model, raw):
     return dict(
         meta=meta,
         photo=png(img),
-        added=mask(added),
+        added=mask(added) if added is not None else None,
         core=mask(core),
         extra=mask(total & ~core),
     )

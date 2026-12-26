@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "TGIF_Day6"
 lock = threading.Lock()
+MODE = "legacy-1.1" if os.getenv("TRACEVIEW_LEGACY") == "1" else "regions-1.2"
 status = "loading"
 worker = None
 samples = {}
@@ -132,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
             return self.send(html, "text/html; charset=utf-8")
         if self.path == "/status":
-            return self.send(dict(status=status))
+            return self.send(dict(status=status, mode=MODE))
         if self.path == "/favicon.ico":
             return self.send(b"", "image/x-icon")
         self.send_error(404)
@@ -220,7 +221,11 @@ if __name__ == "__main__":
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
                 old + "/status", timeout=1
             ) as resp:
-                if json.load(resp).get("status") in ("ready", "loading"):
+                state = json.load(resp)
+                if state.get("mode") == MODE and state.get("status") in (
+                    "ready",
+                    "loading",
+                ):
                     with urllib.request.build_opener(
                         urllib.request.ProxyHandler({})
                     ).open(old + "/", timeout=1) as page:

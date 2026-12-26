@@ -14,12 +14,16 @@
     "head.safetensors": "e7b549f50f6fcfd3d012cb83c618b047096f5184200bf16405da734e68719ed2",
     "screen.npz": "d9c36a6022ad210a18dc77424354c9a3ee9f68c715f02fa2b0145a96a3138891",
     "spatial.safetensors": "4e4df443119a376bec3e46af9ba2c2c083c6ab550c3944eba2d204f6a16b757d",
-    "tune6.safetensors": "28c90a3d90a677797c6c17326862447fcc5060fd3a7cbf9c983960b71ff71aa9"
+    "tune6.safetensors": "28c90a3d90a677797c6c17326862447fcc5060fd3a7cbf9c983960b71ff71aa9",
+    "regions.npz": "68646522c846f445b9b9026ee6d27bb5b110cebf00985a618c0e1584ec9f7055",
+    "visual.safetensors": "8f7201c0843544337687fa8085ca38d8f51f0c4585875343342ba35cdd1c6ce5"
   },
   "external": {
     "src.zip": "bf5dd67d101410db7406ac0d9237ea10ff5dcf387b2071282fa438e1a5012827",
     "fused_opensdi.pth": "7e527d49080a773641cf96915b4b3fa12d571c5b87f35c527f13ab82f148364c",
-    "model.safetensors": "1ddf6dbc7f0753fc4dfec5db5fa474acfd1ac6f67f466d6a976780c30b3a1b23"
+    "model.safetensors": "1ddf6dbc7f0753fc4dfec5db5fa474acfd1ac6f67f466d6a976780c30b3a1b23",
+    "dinov2_vits14_pretrain.pth": "b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9",
+    "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth": "73cbd0190fcbe3ba339921fbce2c3a0b6bb9126c9a133c85e43a2a8e060a109e"
   },
   "commit": "e8580ebad33decf0787a96133af4fafee640e024"
 }
