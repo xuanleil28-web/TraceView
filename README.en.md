@@ -2,7 +2,7 @@
   <img src="app/TraceView.png" alt="" width="76">
 </p>
 <h1 align="center">TraceView SDXL</h1>
-<p align="center"><strong>Find regions worth checking for signs of AI editing in a single image.</strong><br>Local inference · Two mask layers · No reference photo required</p>
+<p align="center"><strong>TraceView checks a photo for signs of local edits made with SDXL and highlights the areas to inspect.</strong><br>It runs on your computer and needs only the image you want to check.</p>
 <p align="center">
   <a href="README.md">简体中文</a> · <strong>English</strong>
 </p>
@@ -14,12 +14,12 @@
 
 ![The input shows three doughnuts. TraceView highlights the right-hand doughnut in red, with a thin yellow fringe and a blue review box near the lower edge.](docs/images/traceview-en.jpg)
 
-**Which doughnut would you inspect?** The left panel shows the image TraceView received. The right panel overlays its predictions on the same image. Red marks the core region, yellow extends the search area, and the blue box points to a detail worth inspecting. Percentages measure image area.
+TraceView highlights the doughnut at the lower right of the input photo. Red covers most of the doughnut. Yellow hatching extends the mask along its edge. The percentages give each layer’s share of the image area. The blue box marks a detail for closer inspection.
 
 **[Interactive example file](docs/TraceView-demo.html)** · [Quick start](#quick-start) · [Results](#results) · [How it works](#how-it-works) · [Model inventory](docs/guide.en.md)
 
 > [!TIP]
-> Open the example file above, select **Download raw file** on GitHub, then open the downloaded HTML in a browser. Switch languages, toggle layers, adjust opacity, and inspect prediction fields. This offline replay contains one saved prediction. It cannot analyze new images.
+> Click **Download raw file** on the example page and open the HTML file in a browser. Select **Input only** to hide the overlays, or toggle individual layers and adjust their opacity. The replay includes the recorded scores and works offline in English and Chinese. It cannot analyze new images.
 
 <sub>Recorded with v1.5.0 on [TGIF](https://github.com/IDLabMedia/tgif-dataset) SDXL-FR development example 109798. Only model predictions are shown. [Image credits and license](docs/images/README.md)</sub>
 
@@ -31,7 +31,7 @@
 | Read the code and run basic checks | Python 3.10 | Clone the repository and run the commands below |
 | Analyze your own image | Project weights, upstream assets and an NVIDIA CUDA environment | [Prepare the models](docs/guide.en.md) and follow the setup below |
 
-**Project-trained weights are not publicly available.** This repository includes inference code, configuration, checksums, tests and evaluation notes. The upstream models alone are insufficient for inference.
+**The trained TraceView weights are not public.** The upstream models alone cannot run the full detector. This repository includes the inference code, configuration files and model checksums. You can read the evaluation notes and run the basic tests without weights.
 
 ```bash
 git clone https://github.com/xuanleil28-web/TraceView.git
@@ -39,10 +39,10 @@ cd TraceView
 python -m unittest discover -s tests -v
 ```
 
-Basic checks run without a GPU or model weights. Tests that require missing inference dependencies are skipped.
+Basic checks need no GPU or weights. The test runner skips cases that require packages you haven’t installed.
 
 <details>
-<summary><strong>Already have the project weights? Set up local inference on Windows</strong></summary>
+<summary><strong>Windows setup and launch (requires project weights)</strong></summary>
 
 The development machine used Windows, Python 3.10 and an RTX 5060 Laptop GPU with 8 GB of VRAM. Full inference requires CUDA. Place project files under `weights/` and upstream resources under `external/` following the [model inventory](docs/guide.en.md).
 
@@ -73,12 +73,12 @@ Choose, drop or paste a single image. TraceView processes single-frame PNG, JPEG
 | Display | Interpretation |
 | --- | --- |
 | **Image score** | The screening score is calibrated on a 50/50 mix of original and SDXL-edited images. The alert threshold is about 24.4%. Estimates may drift when the mix changes. [Calibration](docs/guide.en.md#calibration) |
-| **Verdict** | Both checks positive suggests an edit. A disagreement calls for review. Two negative checks can still miss an edit. |
+| **Verdict** | If both checks flag the image, TraceView reports a possible SDXL edit. If only one does, it recommends manual review. Both checks can miss small edits. |
 | **Red and yellow** | Start with the red core, then toggle the yellow fringe to widen the search. Hold **看原图** to hide the overlays. |
-| **Blue review box** | The optional Exp292-M head proposes a 64 × 64 pixel window on the first input. If its score exceeds the threshold, the box can be displayed. It has no vote in the verdict. |
+| **Blue review box** | If you installed the optional Exp292-M head and its first-pass score exceeds the threshold, you can display a 64 × 64 pixel box for closer inspection. This score does not affect the verdict. |
 | **Mirror check** | **增强复核** runs the full input through the model after a horizontal flip. Compare the aligned masks or keep only their intersection. Small edits may disappear. The first-pass probability and blue box stay unchanged. |
 
-Saving creates a folder in `app/outputs/` containing the current preview `overlay.png`, two 384 × 384 binary masks `core.png` and `extra.png`, and `result.json`. The union of the masks gives the wider region. The box in `review.window_xywh` uses pixels of the orientation-corrected image, measured from the top left. Review image content, filenames and device details before sharing exports.
+TraceView saves the preview (`overlay.png`), the detection record (`result.json`) and two 384 × 384 binary masks (`core.png` and `extra.png`) in a new folder under `app/outputs/`. Take the union of the two masks to recover the wider region. `review.window_xywh` gives the box position and size in pixels, measured from the top left of the orientation-corrected image. Check the photo, filename and device details before sharing exports.
 
 ## Results
 
@@ -92,12 +92,12 @@ These are **five-fold SDXL-FR development results** on 341 source IDs. Each ID h
 | Mean F1 on small edits (< 1% of the image, 85 cases) | 0.3981 | 0.3965 |
 | Pixel recall of the wider mask | 71.09% | 69.73% |
 
-**Why ship a lower mean F1?** Always tightening the mask to the top candidate yielded 0.5924 mean F1 but missed the edited region entirely in 45 images. Conditional tightening yielded 0.5807 and reduced complete misses to 27. TraceView also keeps the wider mask for manual inspection. [Ablation results](docs/guide.en.md#localization)
+Keeping only the highest-scoring object contour gave a mean F1 of 0.5924. In 45 of the 341 images, that contour missed the edit entirely. TraceView only tightens the mask when the scores and pixel predictions agree. Mean F1 fell to 0.5807, but complete misses dropped from 45 to 27. The yellow layer still lets you inspect a wider area. [Localization results](docs/guide.en.md#localization)
 
 > [!IMPORTANT]
 > Image counts refer to screening alone. F1 is averaged per image, whereas recall pools pixels. The development set informed model selection and the deployed models were refitted. These figures cannot establish accuracy on unseen generators or authenticate a photo.
 >
-> A later candidate increased window hits from 53/406 to 162/406 on an internal neural texture task. At JPEG88, both versions scored 65/406. It failed the requirement to improve in both conditions and was left out. [Review experiment](docs/guide.en.md#review-experiment)
+> An internal experiment tested an extra color check on 406 images edited with neural texture synthesis. The review window hit the edited region in 162/406 images, up from 53/406. After JPEG88 recompression, both versions hit 65/406. The experiment required improvement in both conditions, so TraceView ships without this check. [Review experiment](docs/guide.en.md#review-experiment)
 
 ## How it works
 
@@ -116,9 +116,9 @@ flowchart TD
     D --> J[Review box]
 ```
 
-1. **Screen the image.** The [inference engine](app/engine.py) computes 18 statistics from three response maps. A second path selects a local check based on image features. Both checks inform the verdict.
-2. **Rank candidate regions.** Six maps are fused on a 128 × 128 grid. Mask R-CNN supplies up to 25 proposals. DINOv2 extracts visual features at 448 and 672 pixels. Two ExtraTrees regressors score each candidate. [Region selection](app/regions.py)
-3. **Choose the contour.** Tightening requires a high score, a clear lead over rivals and enough supporting pixels. Ambiguous cases keep a wider region or fall back to the base mask. The [optional review head](app/review.py) supplies only the blue box.
+1. The [inference engine](app/engine.py) uses 18 statistics from three response maps to screen the image. It also selects a local check based on image features. Both results contribute to the verdict.
+2. The model combines six prediction maps on a 128 × 128 grid to estimate the edited area. Mask R-CNN proposes up to 25 object contours. DINOv2 extracts visual features at 448 and 672 pixels. Two ExtraTrees regressors score each contour. [Region selection](app/regions.py)
+3. The core mask keeps just the top contour if it scores at least 0.35, leads the best distinct rival by at least 0.15 and has at least 10% of its pixels in the high-response region. Otherwise, the model keeps a wider region or falls back to the base mask. A [separate review head](app/review.py) supplies the blue box.
 
 ## License and acknowledgments
 
