@@ -1,6 +1,8 @@
 # 模型文件 · v1.5.0
 
-Git 仅跟踪推理源码、配置和 [SHA-256 清单](../app/manifest.json)。启动前需要两组文件。无需训练集或标注。
+[返回首页](../README.md) · [English](guide.en.md) · [SHA-256 清单](../app/manifest.json)
+
+完整推理需要项目权重与上游资源，无需训练集或标注。没有项目权重时，可以下载[离线示例](TraceView-demo.html)查看一条已保存的检测结果。
 
 ## 项目权重
 

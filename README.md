@@ -1,119 +1,129 @@
-<img src="app/TraceView.png" width="72" alt="TraceView">
+<p align="center">
+  <img src="app/TraceView.png" alt="" width="76">
+</p>
+<h1 align="center">TraceView SDXL</h1>
+<p align="center"><strong>选择一张待检图，查看哪些位置可能经过 AI 局部编辑。</strong><br>本机推理 · 双层定位 · 无需提供修改前的照片</p>
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+<p align="center">
+  <a href="https://github.com/xuanleil28-web/TraceView/actions/workflows/checks.yml"><img alt="源码检查" src="https://github.com/xuanleil28-web/TraceView/actions/workflows/checks.yml/badge.svg?branch=main"></a>
+  <a href="CHANGELOG.md"><img alt="版本 1.5.0" src="https://img.shields.io/badge/version-1.5.0-096959"></a>
+  <a href="docs/models.md"><img alt="Python 3.10 和 CUDA" src="https://img.shields.io/badge/Python_3.10-CUDA-315b7d"></a>
+</p>
 
-# TraceView SDXL · v1.5.0
+![TraceView 在同一张甜甜圈待检图上的实际输出。右侧甜甜圈被标为红色，边缘有黄色补充区域，右下方有一个蓝色复核框。](docs/images/traceview-zh.jpg)
 
-单张图片输入，检查与 SDXL 局部编辑相似的痕迹，输出整图筛查、局部检查与两层定位掩码。图像解码和 GPU 推理在本机完成。适合研究与人工复核，不能据此鉴定真伪、归因到某个生成器或证明图片未经修改。
+**哪一个甜甜圈值得检查？** 左边是输入，右边是同一张图叠加模型预测。红色标出优先检查的区域，黄色斜纹补充边缘，蓝框提供一个可放大复核的位置。图中的百分比表示标记面积。
 
-**此仓库提供推理源码、模型清单、验证记录与测试。** 项目训练权重独立保管，未提供公开下载。仅克隆仓库可运行源码检查，完整推理需已有项目权重、上游模型和 CUDA 环境。详见[模型清单](docs/models.md)。
+**[打开交互示例文件](docs/TraceView-demo.html)** · [快速开始](#快速开始) · [评测结果](#评测结果) · [工作原理](#工作原理) · [模型清单](docs/models.md)
 
-## 怎么读一次结果
+> [!TIP]
+> 无需安装即可回放。打开上方示例文件，在 GitHub 文件页点击 **Download raw file**，再用浏览器打开下载的 HTML。可切换中英文、隐藏图层、调整透明度和查看推理字段。回放只包含这一条记录，不能检测新图片。
 
-| 画面 | 解读 |
-| --- | --- |
-| SDXL 编辑概率 | 整图分数经 [Platt 校准](docs/calibration.md)得到。参考数据中编辑与原图各半，预警线约 24.4%。日常图库的编辑比例可能远低于此。 |
-| 文字结论 | 整图和局部检查均阳性时提示疑似编辑。仅一项阳性时建议核对。两项均阴性仍可能漏检，已有标记默认隐藏。 |
-| 红区与黄色斜纹 | 红区是优先查看的精细层，红黄并集是宽覆盖层。面积百分比只反映标记大小。 |
-| 蓝框复核 · 可选 | Exp292-M 在首次输入上独立找出一个 64 × 64 像素窗口。安装权重后自动计算，过线后可勾选显示。蓝框不参与主判定、掩码或翻转交集。 |
-| 增强复核 | 服务端将首次输入按 EXIF 校正后水平翻转，再次推理并对齐红黄层。可只看共同标记，可能漏掉细小改动。整图概率保持首次结果。 |
-
-支持拖入、粘贴或选择单帧图片。按住“看原图”暂时隐藏叠加层。保存结果会导出当前预览、两张黑白图及 JSON。蓝框坐标 `review.window_xywh` 以校正方向后的原始尺寸计，原点在左上角。蓝框只会绘制在勾选后的预览里。
+<sub>示例来自 [TGIF](https://github.com/IDLabMedia/tgif-dataset) 的 SDXL-FR 开发样本 109798。图中展示 v1.5.0 的预测，未叠加真实标注。[来源与许可](docs/images/README.md)</sub>
 
 ## 快速开始
 
-推荐 Windows、Python 3.10 和 NVIDIA GPU。开发环境使用 RTX 5060 8 GB。当前版本需要 CUDA，未提供 CPU 推理路径。
+| 你想做什么 | 需要什么 | 从哪里开始 |
+| --- | --- | --- |
+| 看一次真实检测 | 浏览器 | 下载 [TraceView-demo.html](docs/TraceView-demo.html) |
+| 阅读源码、运行基础测试 | Python 3.10 | 克隆仓库，执行下面的测试命令 |
+| 检测自己的图片 | 项目权重、上游资源和 NVIDIA CUDA 环境 | [准备模型](docs/models.md)，再按下方说明启动 |
 
-1. 在仓库根目录建立并激活虚拟环境。
-2. 依据 [PyTorch 安装指引](https://pytorch.org/get-started/locally/) 在该环境安装匹配显卡和驱动的 CUDA 版 torch 与 torchvision。
-3. 安装其余依赖，按照[模型清单](docs/models.md)放置权重和上游资源，再运行校验与启动命令。
+**项目训练权重未公开下载。** 仓库提供推理代码、配置、校验摘要、测试和评测说明。仅下载上游预训练模型无法完成推理。
+
+```bash
+git clone https://github.com/xuanleil28-web/TraceView.git
+cd TraceView
+python -m unittest discover -s tests -v
+```
+
+缺少推理依赖时，测试会跳过依赖这些包的用例。基础测试不需要权重或 GPU。
+
+<details>
+<summary><strong>已有项目权重？展开 Windows 本机安装与启动步骤</strong></summary>
+
+开发环境为 Windows、Python 3.10 和 RTX 5060 Laptop GPU（8 GB）。完整推理需要 CUDA。先按[模型清单](docs/models.md)将项目文件放入 `weights/`，将上游资源放入 `external/`。
 
 ```powershell
 py -3.10 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-# 在此安装 CUDA 版 PyTorch 和 torchvision
+```
+
+在激活的环境中，按 [PyTorch 安装指引](https://pytorch.org/get-started/locally/) 安装与显卡驱动匹配的 CUDA 版 PyTorch 和 torchvision，然后执行以下命令。
+
+```powershell
 python -m pip install -r requirements.txt
 python -c "import torch; print(torch.cuda.is_available())"
 python app/assets.py
 python app/server.py
 ```
 
-配置好环境后也可在 Windows 双击 `TraceView.cmd`。优先使用本目录的虚拟环境及资源，兼容同级 `TraceView-release` 的已有环境与外部模型。浏览器将打开本地地址。等待 GPU 就绪后选择一张单帧 PNG、JPEG、WebP 或 BMP，文件上限 25 MB。结果默认留在页面内，点击保存后写入 `app/outputs/`。导出文件可能包含原图内容、设备名称和文件名，请检查后再分享。
+确认 CUDA 检查返回 `True`，所有资源校验通过。浏览器打开本机页面后，等待“可以检测”。再次使用时可双击 `TraceView.cmd`。启动脚本优先使用当前目录，也兼容同级 `TraceView-release` 的已有环境和外部资源。
 
-## 架构与技术路线
+如需回退，先退出服务，再执行 `.\TraceView.cmd legacy` 使用 v1.1 主流程。[旧版源码](https://github.com/xuanleil28-web/TraceView/tree/v1.1.0)
+
+</details>
+
+## 怎么读结果
+
+选择、拖入或粘贴单张图片。支持单帧 PNG、JPEG、WebP 和 BMP，最大 25 MB。图片在本机处理。
+
+| 画面 | 如何解读 |
+| --- | --- |
+| **整图概率** | 来自整图筛查，按原图和 SDXL 编辑图各占一半校准。预警线约为 24.4%。实际图库的编辑比例不同，概率也可能失准。[校准说明](docs/calibration.md) |
+| **文字结论** | 整图和局部检查均阳性时提示疑似编辑。只有一项阳性时建议核对。两项均阴性仍可能漏检。 |
+| **红色与黄色** | 先看红色精细区域，再打开黄色斜纹扩大检查范围。按住“看原图”可暂时隐藏所有标记。 |
+| **蓝框复核** | 选装的 Exp292-M 在首次输入上独立定位一个 64 × 64 像素窗口。超过阈值后可勾选查看，不改变主判定。 |
+| **增强复核** | 将输入水平翻转并重新检测，对齐后只看两次都标出的位置。可能漏掉细小编辑。首次概率和蓝框保持不变。 |
+
+保存后，`app/outputs/` 的新目录包含当前预览 `overlay.png`、两张 384 × 384 二值图 `core.png` 和 `extra.png`，以及 `result.json`。两张掩码取并集得到宽覆盖区域。蓝框坐标 `review.window_xywh` 使用方向校正后的原图像素，以左上角为原点。分享前请检查图片内容、文件名与设备信息。
+
+## 评测结果
+
+以下是 **SDXL-FR 开发集的五折结果**。341 个源 ID 各配一张原图和一张完整编辑图。同一 ID 的所有压缩版本放在同一折。JPEG90 是相同图片的重编码版本。
+
+| 指标 | 原样 | JPEG90 |
+| --- | ---: | ---: |
+| 整图筛查检出 | 330 / 341 | 333 / 341 |
+| 原图误报 | 15 / 341 | 17 / 341 |
+| 精细层平均 F1 | 0.5807 | 0.5801 |
+| 小区域平均 F1（编辑面积 < 1%，85 张） | 0.3981 | 0.3965 |
+| 宽覆盖像素召回率 | 71.09% | 69.73% |
+
+**为什么不选 F1 最高的版本？** 强制收紧到首选轮廓时，平均 F1 达到 0.5924，但 45 张图完全没有命中编辑区。改成有条件收紧后，平均 F1 为 0.5807，零重合减至 27 张。为便于人工复核，TraceView 还保留了宽覆盖层。[定位消融](docs/evaluation.md)
+
+> [!IMPORTANT]
+> 整图计数只对应筛查分支。定位 F1 逐图平均，像素召回汇总计算。数据参与过选型，部署权重经过重拟合。以上结果不能推断未知生成器上的性能，也不能证明图片真伪。
+>
+> 后续候选在内部神经补纹样本上将窗口命中从 53/406 提至 162/406，但在 JPEG88 下仍为 65/406，未达到两档都提升的要求，因此未合入。[跨压缩对照](docs/review.md)
+
+## 工作原理
 
 ```mermaid
 flowchart TD
-    A[单张图片] --> B[多尺度分割与 FUSED]
-    A --> M[可选的单图复核头]
-    M --> N[蓝框人工复核]
-    A --> C[残差与压缩特征]
-    B --> D[整图筛查]
-    B --> E[局部证据复核]
-    C --> E
+    A[单张 RGB 图片] --> B[多尺度分割与痕迹特征]
+    A --> C[物体候选与视觉特征]
+    A --> D[可选复核头]
+    B --> E[整图筛查与局部检查]
     B --> F[六路预测图融合]
-    C --> F
-    D --> F
-    A --> G[Mask R-CNN 实例轮廓]
-    A --> H[DINOv2 双尺度视觉特征]
-    G --> I[图内候选排序]
-    H --> I
-    F --> I
-    F --> J[像素支持与候选分差检查]
-    I --> J
-    J --> K[精细定位]
-    J --> L[宽覆盖]
+    E -->|整图分数| F
+    C --> G[候选排序与轮廓选择]
+    F --> G
+    E --> H[文字结论]
+    G --> I[精细层与宽覆盖层]
+    D --> J[蓝框提示]
 ```
 
-1. **整图判断沿用 v1.1**。筛查分数影响基础定位，另一路根据压缩特征选择复核模型。两路结果分别展示。整图阴性时也可能出现局部标记。
-2. **先定位，再比较物体**。基础分支在 128 × 128 网格融合六路预测。基础掩码为空时直接返回空结果。否则 Mask R-CNN 提供最多 25 个候选，冻结的 DINOv2 ViT-S/14 在 448 和 672 两种分辨率提取特征。两个 ExtraTrees 回归器分别利用取证与视觉上下文、双尺度视觉特征，等权合并得分。
-3. **何时收紧轮廓**。首选得分超过 0.25 才进入排序决策。得分至少 0.35、领先其他物体至少 0.15，且至少 10% 的轮廓内像素得到基础高分区支持时，精细层只保留首选轮廓。否则保留轮廓与高分区的并集。低分时按重叠回退，无候选时沿用基础掩码。详见 [regions.py](app/regions.py)。
-
-导出为 384 × 384 二值图。红色对应 `core.png`，黄色斜纹对应 `extra.png`。对两图逐像素取并集可恢复宽覆盖。两层可能完全重合，此时额外掩码为空。
-
-## SDXL 开发集结果
-
-| 定位方案 | 原文件 F1 | 小区域 F1 | JPEG90 F1 | 原文件零重合 |
-| --- | ---: | ---: | ---: | ---: |
-| v1.1 两层并集 | 0.4313 | 0.2083 | 0.4367 | 23/341 |
-| v1.2 两层并集 | 0.5411 | 0.3055 | 0.5380 | 24/341 |
-| v1.2 精细层 | 0.5807 | 0.3981 | 0.5801 | 27/341 |
-
-小区域指原文件中编辑面积不足 1% 的 85 张。精细层的原文件像素召回为 0.6697，宽覆盖为 0.7109。完整重绘可能在背景留下痕迹，物体候选也可能漏掉非物体编辑。
-
-以上为按原图 ID 分组的五折开发结果。该集合参与过选型，部署时重新拟合了排序器。表中数值不能代表发布权重的独立测试成绩或未知生成器表现。详见[评测与消融](docs/evaluation.md)。
-
-## 为什么保留两套输出
-
-整图筛查可以利用整图重建留下的痕迹，像素定位还要找到真正改动的位置。开发集上强制收紧轮廓虽能得到更高的平均 F1（0.5924），却让零重合从 27 张增至 45 张。因此产品使用有条件收紧，并保留宽覆盖层。
-
-Exp292-M 通过联合负例训练提高了同源窗口命中率，同时也增加了原图报警。后续候选在内部神经补纹原样图上有效，JPEG88 条件下无增益，未通过预设门槛。v1.5 保留已有主流程，将 M 单列为研究提示。主流程与蓝框没有合并评测，不承诺未知生成器泛化。见[取舍与证据](docs/review.md)。
-
-## 回退到旧版
-
-退出正在运行的服务。在已激活的 PowerShell 环境中执行以下命令，旧模式只校验并加载 v1.1 所需文件。
-
-```powershell
-$env:TRACEVIEW_LEGACY = "1"
-python app/server.py
-```
-
-退出后执行 `Remove-Item Env:TRACEVIEW_LEGACY` 并重新启动即可恢复新版。完整旧源码保留在 [v1.1.0](https://github.com/xuanleil28-web/TraceView/tree/v1.1.0)。
-
-## 开发与版本
-
-`app/server.py` 负责本地 HTTP 服务，`app/engine.py` 组织推理和融合，`app/nets.py` 定义网络，`app/backbone.py` 适配外部 FUSED。运行以下命令可在没有 GPU、数据集和权重的环境中检查发布文件。
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-当前版本为 **v1.5.0 · SDXL**。提交问题时请附运行环境及脱敏错误信息，避免上传私人图片。
-
-## English summary
-
-TraceView screens a single image for SDXL edits and highlights regions for manual review. It runs locally with PyTorch and CUDA. The two mask layers can be exported separately. Project weights are not included. See the [model inventory](docs/models.md) before starting the server. The reported scores are development estimates on SDXL only.
+1. **整图与局部检查。** [推理引擎](app/engine.py)从三张响应图提取 18 个统计量进行筛查。另一路依据图像特征选择局部检查分支。二者共同决定文字提示。
+2. **从像素到物体。** 在 128 × 128 网格上融合六路预测。Mask R-CNN 提供最多 25 个候选，DINOv2 在 448 和 672 两个尺度提取视觉特征。两组 ExtraTrees 回归器对候选打分。[区域排序代码](app/regions.py)
+3. **决定是否收紧。** 首选候选必须得分够高、领先竞争者且有足够的高分像素支持，才能收紧轮廓。否则保留更宽区域或回退到基础掩码。[独立复核头](app/review.py)只提供蓝框。
 
 ## 许可与致谢
 
-项目原创部分采用 [MIT + NO CLAUDE License 1.0](LICENSE)（`LicenseRef-MITNC-1.0`）。该许可包含特定主体限制，属于源码可用许可。第三方代码、数据集和预训练权重适用各自条款。
+项目原创代码采用 [MIT + NO CLAUDE License 1.0](LICENSE)（`LicenseRef-MITNC-1.0`），含特定主体限制。示例图及其图像改编采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。第三方模型、数据和代码沿用各自许可。
 
-感谢 [DINOv2](https://github.com/facebookresearch/dinov2)、[TorchVision](https://github.com/pytorch/vision)、[FUSED](https://github.com/AntonNuzhdin/FUSED)、[timm](https://github.com/huggingface/pytorch-image-models) 与 [PyTorch](https://pytorch.org/) 项目。开发评估使用 TGIF 的 SDXL 数据，仓库不分发数据集。
+感谢 [TGIF](https://github.com/IDLabMedia/tgif-dataset)、[FUSED](https://github.com/AntonNuzhdin/FUSED)、[DINOv2](https://github.com/facebookresearch/dinov2)、[TorchVision](https://github.com/pytorch/vision)、[timm](https://github.com/huggingface/pytorch-image-models) 和 [PyTorch](https://pytorch.org/)。
+
+[版本记录](CHANGELOG.md) · [反馈问题](https://github.com/xuanleil28-web/TraceView/issues) · [English](README.en.md)
