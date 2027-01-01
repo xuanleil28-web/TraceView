@@ -1,34 +1,170 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TraceView SDXL · AI 编辑检测</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172439;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}main,header{max-width:1440px;margin:auto;padding:0 4vw}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{height:75px}header b{font-size:23px;letter-spacing:-1px}header svg{vertical-align:middle;margin-right:10px}header span{font-size:13px;color:#637182}h1{font-size:26px;margin:0 0 3px;letter-spacing:-.7px}p{margin:3px 0;color:#596b81}button,select{cursor:pointer;font:inherit;font-weight:500;border:1px solid #dae0e9;border-radius:9px;background:white;color:inherit;padding:8px 13px}button:hover{border-color:#539090;background:#edf9f7}button:disabled{opacity:.5;cursor:wait}.primary{background:#096d66;color:white;border-color:#096d66;padding:10px 20px}.primary:hover{background:#09534e}nav{margin:19px 0 22px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}section,aside{background:white;border:1px solid #dee4ed;border-radius:17px;overflow:hidden}section{display:flex;flex-direction:column}aside{padding:22px}.bar{padding:14px 17px}.stage{position:relative;background:#111a26;display:grid;place-items:center;overflow:hidden;min-height:380px;height:min(58vh,680px);flex:1;touch-action:none;cursor:grab}.stage.over{outline:4px solid #2ab8ad;outline-offset:-6px}.stage canvas{position:absolute;max-height:100%;max-width:100%;width:auto;height:auto;transform-origin:center;user-select:none}.stage div{color:#c9d7e5;text-align:center;padding:40px 30px;border:1px dashed #58687b;border-radius:16px;max-width:90%;cursor:pointer}.stage strong{font-size:18px}small,.muted{color:#67768b;font-size:12px}h2{font-size:15px;margin:0 0 12px}.verdict{background:#f0f5f6;padding:15px;border-radius:12px;margin:0 0 13px}.verdict strong{font-size:19px}.verdict p{font-size:13px;margin-top:6px}.tag{font-size:12px;background:#f0f3f6;padding:3px 9px;border-radius:7px}aside .row{margin:10px 0}hr{border:none;border-top:1px solid #e6ebf0;margin:20px 0}input{accent-color:#08776c;vertical-align:middle}input[type=range]{width:120px}i{display:inline-block;width:12px;height:12px;background:#fc5546;border-radius:3px;margin:0 6px 0 4px;vertical-align:middle}.hatch{background:repeating-linear-gradient(135deg,#ca8100 0 2px,#ffe5a5 2px 4px)}.num{font:600 15px Consolas,monospace}.smallbtn{padding:5px 10px;font-size:13px}summary,label{cursor:pointer}details{font-size:13px;color:#52637a;margin-top:14px}#name{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px}.downloads button{font-size:13px;padding:8px}footer{padding:16px 0 25px;color:#67768b;font-size:12px}.light{background:#def5ef;color:#096d66}#status{padding:6px 12px;border-radius:20px}.error{color:#9c2925;background:#ffe8df;padding:9px 14px;border-radius:10px;margin-bottom:12px}[hidden]{display:none!important}@media(max-width:940px){.grid{grid-template-columns:1fr}.stage{min-height:370px}.bar{padding:12px}header{height:auto;padding-top:15px}nav{margin:14px 0}header span{font-size:11px}}
-</style>
-<header><b><svg width="33" height="33" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#096d66"/><path d="M8 15V9H14 M20 9H26V15 M26 19V25H20 M14 25H8V19 M11 17H23" stroke="white" stroke-width="2.2" fill="none"/></svg>TraceView</b><div class="row"><span id="status" class="light" role="status">正在连接模型</span><button class="smallbtn" id="quit">退出服务</button></div></header>
-<main><nav><div><h1>AI 局部编辑检测</h1><p id="subtitle">SDXL 专用版 · 单图本地推理</p></div><div class="row"><select id="sample" aria-label="选择开发样例"><option value="">查看开发样例</option><option value="edited25181">列车 · 编辑图</option><option value="original25181">列车 · 同源原图</option><option value="edited109798">甜甜圈 · 编辑图</option><option value="original109798">甜甜圈 · 同源原图</option><option value="compressed">甜甜圈 · JPEG90</option></select><button class="primary" id="pick">＋ 选择图片</button><input hidden type=file id="file" accept="image/png,image/jpeg,image/webp,image/bmp"></div></nav>
-<div class="error" hidden id="err" role="alert"></div>
-<div class="grid"><section><div class="row bar"><b id="name">图像预览</b><span class="muted" id="size">PNG / JPG / WebP / BMP</span></div>
-<div class="stage" id="stage"><canvas id="view" hidden></canvas><div id="empty"><strong>拖入图片或点击选择</strong><br>也可粘贴截图 · 最大 25 MB</div></div>
-<div class="row bar"><div class="row"><button class="smallbtn" id="compare">按住看原图</button><label>透明度 <input aria-label="遮罩不透明度" type="range" id="alpha" min="0" max="100" value="55"></label></div><div><button id="minus" class="smallbtn">−</button> <button class="smallbtn" id="zoom">100%</button> <button class="smallbtn" id="plus">＋</button></div></div>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>TraceView SDXL · 图片编辑检测</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/TraceView.png"><style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#142f30;--dim:#506968;--green:#096959;--line:#dae5e1;accent-color:var(--green)}
+body{margin:0;background:#f5f8f6;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap,main{width:min(1160px,92%);margin:auto}
+.row,.wrap,label,.brand{display:flex;align-items:center;gap:12px}
+.wrap,.row{justify-content:space-between;flex-wrap:wrap}
+.wrap{min-height:72px;padding:12px 0}
+.brand{font:bold 23px Arial;letter-spacing:-1px;gap:9px}
+small,.muted,footer,#tech,#audit,#repeat,#saved{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+#status{font-size:13px;font-weight:600;color:var(--green)}
+#status:before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:currentColor}
+button,select{cursor:pointer;background:white;color:var(--ink);font:inherit;font-weight:550;border:1px solid #cadbd6;padding:9px 15px;border-radius:10px;transition:background .15s}
+button:hover:enabled,select:hover:enabled{background:#edf6f2;border-color:#7ca79d}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #5097df;outline-offset:3px}
+.primary,.primary:hover:enabled{background:var(--green);border-color:transparent;color:white}
+.primary:hover:enabled{background:#075347}
+#quit{border:0;color:var(--dim);padding:6px;font-size:13px}
+nav{padding:34px 0 24px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1px;line-height:1.4}
+nav p{color:var(--dim);margin-top:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:22px;align-items:start}
+section,aside{background:white;border:1px solid var(--line);border-radius:21px;box-shadow:0 6px 22px #1e40390a;min-width:0}
+section{padding:14px}aside{padding:25px}
+#stage{min-height:420px;height:clamp(425px,56vh,640px);position:relative;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:#162628}
+#stage.idle{background:radial-gradient(ellipse at 50% 42%,#fff,#edf7f3);outline:1.5px dashed #93bcb3;outline-offset:-2px}
+#stage.over{outline:3px solid var(--green);outline-offset:-4px}
+#empty{background:transparent;border:none;display:flex;align-items:center;flex-direction:column;gap:12px;padding:12px;width:100%;height:100%;justify-content:center;font-weight:400}
+#empty:focus-visible{outline-offset:-5px}
+#empty strong{font-size:21px}
+#empty svg{width:min(250px,76%);height:auto}
+#empty .primary{border-radius:12px;padding:11px 32px;font-size:16px;font-weight:bold;margin:5px}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#f2faf7;gap:15px}
+#wait:before{content:"";margin:auto;border:3px solid #cee3dd;border-top-color:var(--green);width:32px;height:32px;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+canvas{position:absolute;max-width:100%;max-height:100%;touch-action:none;cursor:grab}
+#filebar{padding:4px 6px 13px;font-size:13px}#name{overflow-wrap:anywhere;flex:1;min-width:115px}
+#tools{padding:14px 4px 0}#tools button,#verify,.downloads button{font-size:13px;padding:8px 11px}
+#compare{touch-action:none;user-select:none}
+#alpha{width:96px}
+h2{font-size:18px}hr{border:0;border-top:1px solid var(--line);margin:21px 0}
+.step{margin:21px 0;display:grid;grid-template-columns:30px 1fr;gap:13px}
+.step>b{background:#e8f4ef;color:var(--green);text-align:center;border-radius:10px;height:30px;line-height:30px}
+.step p,.info p{font-size:14px;color:var(--dim);margin-top:5px}
+.info,#panel{background:#eef6f3;padding:17px;border-radius:13px}
+#verdict{font-size:20px}#note{margin-top:7px;font-size:14px}
+label{cursor:pointer;gap:7px}input{margin:0}input[type=checkbox]{width:17px;height:17px}
+i{display:inline-block;width:13px;height:13px;border-radius:4px;background:#ff4232}
+.hatch{background:repeating-linear-gradient(135deg,#ffc016 0 3px,#fff2c0 3px 5px);border:1px solid #d79a14}
+.layer{margin:13px 0;font-size:14px}.layer span{color:var(--dim);font-variant-numeric:tabular-nums}
+#verifybox,#stablelabel,#repeat,details,#tech,#audit,#saved:not(:empty){margin-top:12px}
+#save{width:100%;margin-top:10px}
+summary{cursor:pointer;font-size:14px;font-weight:600}
+.downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#err{background:#ffebe6;color:#872e1f;margin-bottom:14px;padding:12px 16px;border-radius:10px}
+footer{margin:23px 0 32px;text-align:center}
+@media(max-width:900px){.grid{grid-template-columns:1fr}nav{padding:22px 0 17px}#stage{height:48vh;min-height:340px}aside{padding:19px}}
+@media(max-width:530px){.wrap{gap:6px}.brand{font-size:19px}.brand small{display:none}.row{gap:9px}section{padding:9px}#tools{justify-content:center}#tools label{order:3;width:100%;justify-content:center}#alpha{width:52%}#empty strong{font-size:18px}#empty svg{max-width:190px}#empty{gap:8px}nav p{font-size:14px}button,select{font-size:14px}#status{font-size:12px}}
+
+@media(max-width:900px){
+ .grid:has(#result:not([hidden])){gap:12px}
+ #result:not([hidden]){display:contents}
+ #panel{grid-row:1}
+ #options{padding:18px;border-radius:16px;background:white;border:1px solid var(--line)}
+ #options>div:first-child>hr{display:none}
+}
+@media(prefers-reduced-motion:reduce){#wait:before{animation:none}}
+
+#strength{color:var(--tone);font:700 52px/1.1 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+#meter{height:6px;border-radius:6px;background:#142f3017;margin:9px 0 6px;position:relative}
+#meter:after{content:"";position:absolute;left:var(--cut);top:-2px;height:10px;border-left:2px solid #142f30}
+#fill{height:100%;border-radius:inherit;background:var(--tone)}
+#scale{font-size:12px;color:#49605f;margin-bottom:12px}
+#verify{background:#096959;color:white;border-color:transparent;font-weight:600}
+#verify:hover{background:#074e44}
+#help{padding:0;width:26px;height:26px;border-radius:50%;margin-left:7px;color:var(--green);background:white}
+#verify[hidden]+#help{display:none}
+#verifybox{position:relative}
+#principle{position:absolute;bottom:100%;left:0;width:min(100%,310px);padding:12px 15px;border-radius:10px;background:#143c39;color:white;font-size:13px;z-index:5;box-shadow:0 6px 20px #153a3626}
+#reviewBox{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
+#reviewBox label{display:flex;align-items:center;gap:7px;color:#14579d;font-weight:600}
+#reviewStatus{font-size:13px;line-height:1.65;margin:6px 0 0}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="brand"><img width="49" height="49" alt="" src="/TraceView.png">TraceView <small style="letter-spacing:0">1.5</small></div>
+<div class="row"><span id="status" role="status">正在启动</span><button id="quit">退出服务</button></div></div></header>
+<main>
+<nav class="row"><div><h1>图片编辑检测</h1><p id="subtitle">检查与 SDXL 局部编辑相似的痕迹，标出值得复核的位置。</p></div>
+<div class="row"><select id="sample" aria-label="试用示例"><option value="">试用示例</option><option value="edited25181">列车 · 编辑后</option><option value="original25181">列车 · 原图</option><option value="edited109798">甜甜圈 · 编辑后</option><option value="original109798">甜甜圈 · 原图</option><option value="compressed">甜甜圈 · 压缩后</option></select>
+<button id="pick" hidden class="primary">换一张图片</button><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp,image/bmp"></div></nav>
+<div id="err" role="alert" hidden></div>
+<div class="grid"><section>
+<div id="filebar" class="row" hidden><b id="name"></b><span id="size" class="muted"></span></div>
+<div id="stage" class="idle">
+<canvas id="view" aria-label="检测结果预览" hidden></canvas>
+<button id="empty">
+<svg viewBox="0 0 260 154" aria-hidden="true">
+<defs><clipPath id="pic"><rect x="37" y="21" width="178" height="112" rx="12"/></clipPath><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b9e5df"/><stop offset="1" stop-color="#fff6d7"/></linearGradient></defs>
+<rect x="34" y="19" width="185" height="119" rx="14" fill="#c6dcd5" transform="rotate(-8 126 78)"/>
+<rect x="31" y="15" width="190" height="124" rx="17" fill="white" stroke="#cbdfd9"/>
+<g clip-path="url(#pic)"><path fill="url(#sky)" d="M37 21h178v112H37z"/><circle fill="#ffc967" cx="154" cy="56" r="19"/>
+<path d="M37 101 83 46 111 83 127 67 187 127H37" fill="#80b7ae"/><path fill="#f8ffff" d="M65 68 83 46 99 68 85 61 79 66 76 61"/>
+<path fill="#408879" d="M37 93Q74 112 131 91T215 66V133H37"/><path fill="#185c52" d="M37 82Q68 83 106 109T215 104V133H37"/>
+<path d="M43 127Q96 108 125 114T214 94" fill="none" stroke="#a6dac2" stroke-width="2"/></g>
+<g fill="none" stroke="#104d45" stroke-width="6"><circle cx="179" cy="88" r="33" fill="#ffffff44"/><path d="M203 112 231 140" stroke-width="11" stroke-linecap="round"/></g>
+<path d="M161 83v-9h9m18 0h9v9m0 10v9h-9m-18 0h-9v-9" fill="none" stroke="white" stroke-width="2.5"/></svg>
+<strong>把图片拖到这里</strong><span class="muted">也可以直接粘贴图片或截图</span><span class="primary" id="action">选择图片</span><small>JPG、PNG、WebP、BMP · 最大 25 MB</small></button>
+<div id="wait" hidden role="status">正在检查图片，请稍候…</div></div>
+<div class="row" id="tools" hidden><button id="compare">看原图（按住）</button><label>标记深浅 <input type="range" id="alpha" min="0" max="100" value="55"></label><div><button id="minus" aria-label="缩小">−</button> <button id="zoom" title="恢复到适合窗口的大小">100%</button> <button id="plus" aria-label="放大">＋</button></div></div>
 </section>
-<aside><h2>整图判断</h2><div class="verdict" id="panel"><strong id="verdict">等待检测</strong><p id="note">模型加载后，选择一张图片开始检测。</p></div>
-<div class="row">SDXL 编辑筛查 <span class="tag" id="screen">—</span></div><div class="row">局部证据辅助判断 <span class="tag" id="check">—</span></div>
-<hr><h2>定位图层</h2><div class="row"><label><input type=checkbox id="core" checked><i></i>精细定位区</label><span class="num" id="pc">—</span></div>
-<div class="row"><label><input type=checkbox id="extra" checked><i class="hatch"></i>扩展复核区</label><span class="num" id="pe">—</span></div><p class="muted" id="hint">占比表示画面面积。两层合并为宽覆盖，斜纹仅表示新增面积。</p>
-<div id="audit" style="border-radius:8px;background:#eef5fa;margin:10px 0;padding:10px;font-size:13px" hidden></div><label id="suppbox" hidden><input type="checkbox" id="supplement" checked> 包含微调补充区域</label><div id="verifybox" hidden><button class="smallbtn" id="verify">翻转复核</button><label hidden id="stablelabel"><input type="checkbox" id="stable"> 只看两次都命中的区域</label><div class="muted" id="repeat"></div></div><hr><h2>导出结果</h2><div class="downloads"><button id="overlay">叠加预览 PNG</button><button id="json">检测记录 JSON</button><button id="savecore">精细区掩码</button><button id="saveextra">扩展复核区掩码</button></div>
-<button id="save" class="primary" style="width:100%;margin-top:10px">保存全部到项目目录</button><div class="muted" style="overflow-wrap:anywhere" id="saved" role="status"></div><details><summary>模型与阈值</summary><div id="tech">筛查 Exp73 · 复核 Exp63 · 定位 Exp76</div></details></aside></div>
-<footer>TraceView SDXL　·　仅供辅助复核。背景重建可能触发报警，小区域和压缩图容易漏检。本版仅针对 SDXL 开发，结果不适用于其他生成器。</footer></main>
+<aside id="guide"><h2>如何使用</h2>
+<div class="step"><b>1</b><div><b>选择一张图片</b><p>不需要提供修改前的原图。尽量使用清晰、未经压缩的文件。</p></div></div>
+<div class="step"><b>2</b><div><b>查看检测结果</b><p>有可疑迹象时，先看 <i></i> 红色标记，再查看 <i class="hatch"></i> 黄色斜纹。</p></div></div>
+<div class="step"><b>3</b><div><b>对照原图</b><p>按住“看原图”隐藏标记，放大后可拖动查看细节。</p></div></div>
+<div class="info"><b>图片留在你的电脑上</b><p>检测在本机完成，图片不会上传到云端。</p></div></aside>
+<aside id="result" hidden>
+<div id="panel" aria-live="polite"><div class="row"><b>SDXL 编辑概率</b><div><span id="strength"></span><b style="font-size:23px;color:var(--tone)">%</b></div></div>
+<div id="meter" aria-hidden="true"><div id="fill"></div></div>
+<div id="scale">按原图与 SDXL 编辑图各占一半估算。刻线为整图预警阈值，结论还会参考局部检查。</div>
+<strong id="verdict"></strong><p id="note"></p></div>
+<div id="options"><div id="layers"><hr><h2>查看标记</h2>
+<div class="row layer"><label><input type="checkbox" id="core"><i></i>优先查看</label><span id="pc"></span></div>
+<div class="row layer"><label><input type="checkbox" id="extra"><i class="hatch"></i>其他可疑位置</label><span id="pe"></span></div>
+<p id="hint" class="muted"></p>
+<label hidden id="suppbox"><input type="checkbox" id="supplement" checked>显示补充标记</label>
+</div>
+<div id="reviewBox" hidden><label><input type="checkbox" id="reviewToggle" aria-describedby="reviewStatus">蓝框复核 · 实验功能</label>
+<p id="reviewStatus" class="muted"></p></div>
+<div id="verifybox" hidden><button id="verify">增强复核</button><button id="help" aria-label="增强复核原理" aria-describedby="principle" aria-expanded="false">?</button>
+<div id="principle" role="tooltip" hidden>将图片左右翻转后再检测，把标记翻回原位，默认只显示两次重合的区域。这样能过滤部分偶发误报，也可能漏掉细小改动。编辑概率保留首次结果。</div><label id="stablelabel" hidden><input id="stable" type="checkbox">只看两次都标记的位置</label><div id="repeat"></div></div>
+<hr><button class="primary" id="save">保存全部结果到本机</button><div id="saved" role="status"></div>
+<details><summary>单独下载文件</summary><div class="downloads"><button id="overlay">当前预览图</button><button id="json">检测记录</button><button id="savecore">红区黑白图</button><button id="saveextra">黄区黑白图</button></div></details>
+<details><summary>检查详情</summary><div class="row layer">整张图片 <b id="screen"></b></div><div class="row layer">局部细节 <b id="check"></b></div><div id="tech"></div><div id="audit" hidden></div></details></div>
+</aside></div>
+<footer>适用于 SDXL 生成工具修改过的图片。细小改动或压缩可能影响结果，不能仅凭检测判断图片真伪。</footer></main>
 <script>
+
+
 const samples=null;
 const $=id=>document.getElementById(id),view=$('view'),ctx=view.getContext('2d'),stage=$('stage');
-let fullPrediction,basePrediction,initial,stableData;let ready=!!samples,busy=false,data=null,photo,mask={},scale=1,dx=0,dy=0,drag=null,hold=false,stopped=false;
+let sourceRequest,fullPrediction,basePrediction,initial,stableData;let ready=!!samples,busy=false,data=null,photo,mask={},scale=1,dx=0,dy=0,drag=null,hold=false,stopped=false;
 function status(s){$('status').textContent=s}
-function controls(){$('supplement').disabled=busy;$('save').disabled=!data||busy;for(let id of ['pick','sample'])$(id).disabled=!ready||busy;for(let b of document.querySelectorAll('.downloads button'))b.disabled=!data||busy}
+function controls(){
+ $('empty').disabled=busy||!ready;
+ $('quit').disabled=busy;
+ $('action').textContent=ready?'选择图片':stopped?'服务已退出':'正在准备…';
+ $('verify').disabled=busy||!ready;
+ $('supplement').disabled=busy;$('save').disabled=!data||busy;for(let id of ['pick','sample'])$(id).disabled=!ready||busy;for(let b of document.querySelectorAll('.downloads button'))b.disabled=!data||busy||b.id==='savecore'&&!data.meta.core||b.id==='saveextra'&&!data.meta.extra}
 function error(s){$('err').hidden=!s;$('err').textContent=s}
 function zoom(z){scale=Math.max(1,Math.min(6,z));if(scale===1)dx=dy=0;let mx=Math.max(0,(view.offsetWidth*scale-stage.clientWidth)/2),my=Math.max(0,(view.offsetHeight*scale-stage.clientHeight)/2);dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));view.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';$('zoom').textContent=Math.round(scale*100)+'%'}
 function draw(){
  if(!data)return;ctx.drawImage(photo,0,0);if(hold)return;
  ctx.globalAlpha=+$('alpha').value/100;
- for(let key of ['extra','core'])if($(key).checked)ctx.drawImage(mask[key],0,0,view.width,view.height);ctx.globalAlpha=1
+ for(let key of ['extra','core'])if($(key).checked)ctx.drawImage(mask[key],0,0,view.width,view.height);ctx.globalAlpha=1;
+ const rect=data.meta.review?.window_xywh;
+ if(rect&&$('reviewToggle').checked){
+  const sx=view.width/data.meta.width,sy=view.height/data.meta.height;
+  const [x,y,w,h]=rect,box=[x*sx,y*sy,w*sx,h*sy];
+  ctx.save();ctx.strokeStyle='white';ctx.lineWidth=4;ctx.strokeRect(...box);
+  ctx.strokeStyle='#1262d8';ctx.lineWidth=2.5;ctx.setLineDash([7,3]);ctx.strokeRect(...box);ctx.restore()
+ }
 }
 function make(im,key){
  let c=document.createElement('canvas');c.width=c.height=384;
@@ -37,15 +173,23 @@ function make(im,key){
  x.putImageData(v,0,0);return c
 }
 async function load(k,file){
- if(!ready||busy)return;if(file&&file.size>25*1024**2)return error('文件超过 25 MB');
- busy=true;controls();error('');$('saved').textContent='';status('检测中…');$('empty').textContent='正在分析整图和局部区域…';$('empty').hidden=false;view.hidden=true;
- try{
+ if(busy)return;if(!ready)return error('服务尚未就绪，请稍后再试。');if(file&&file.size>25*1024**2)return error('图片超过 25 MB，请换一张较小的图片。');
+ busy=true;controls();error('');$('saved').textContent='';status('检测中…');$('wait').hidden=false;$('empty').hidden=true;view.hidden=true;
+ $('result').hidden=true;$('tools').hidden=true;$('filebar').hidden=true;$('guide').hidden=false;
+  try{
  let r=samples?samples[k]:await (await fetch('/'+(k||'detect'),{method:'POST',headers:{'X-TraceView':'1'},body:file||null})).json();
  if(r.error)throw Error(r.error);
  let ims=await Promise.all(['photo','core','extra'].map(async id=>{let i=new Image();i.src=r[id];await i.decode();return i}));
  photo=ims[0];mask={core:make(ims[1],'core'),extra:make(ims[2],'extra')};data=r;
  initial=r;stableData=null;$('stable').checked=false;$('stablelabel').hidden=true;$('verify').hidden=false;$('repeat').textContent='';
- $('verifybox').hidden=!!samples||r.meta.width!==photo.width||r.meta.height!==photo.height;
+ sourceRequest={k,file};
+ $('verifybox').hidden=!!samples;
+ const review=r.meta.review;
+ $('reviewBox').hidden=!review||['legacy','not_installed'].includes(review.reason);
+ $('reviewToggle').checked=false;$('reviewToggle').disabled=!review?.alert;
+ $('reviewStatus').textContent=review?.alert?'可查看首次检查的 64 × 64 像素窗口。蓝框仅供人工复核，不计入判定、红黄标记或翻转交集。':
+  review?.available?'未达到独立提示阈值。蓝框不影响上方结论。':
+  review?.reason==='too_small'?'图片短边不足 64 像素，无法提供蓝框。':'本次蓝框复核不可用。';
  let m=r.meta;
  fullPrediction=r;r.rendered=mask;
  $('supplement').checked=true;$('suppbox').hidden=true;
@@ -64,16 +208,34 @@ async function load(k,file){
  $('name').textContent=file?file.name:$('sample').selectedOptions[0].text;
  $('size').textContent=m.width+' × '+m.height+'　'+m.seconds.toFixed(2)+' s';
  let n=Number(m.alert)+Number(m.confirm);
- $('verdict').textContent=m.alert?'检出 SDXL 编辑迹象':(m.confirm?'局部证据待复核':'未发现充分证据');
- $('panel').style.background=['#e3f5ef','#fff3d7','#ffebe6'][n];
- $('note').textContent=['仍可能漏检，请结合局部区域检查。','两路判断不一致。整图重建也可能触发报警。','两路模型均报警，仍需核对定位是否准确。'][n];
- $('screen').textContent=m.alert?'检出':'未检出';$('check').textContent=m.confirm?'检出':'未检出';
- $('pc').textContent=(m.core*100).toFixed(2)+'%';$('pe').textContent=(m.extra*100).toFixed(2)+'%';
- $('hint').textContent=(!m.core?(m.extra?'仅发现扩展复核区域。':'未找到可定位区域。'):'')+'占比为预测面积。两层合并为宽覆盖，斜纹仅表示新增面积。';
- $('tech').textContent=m.version+' · '+m.localization+' · '+m.peakMiB+' MiB · Exp73 筛查分数 '+m.screen.toExponential(3)+'，阈值 '+m.threshold.toExponential(3)+'。Exp63 '+m.route+'分支，距阈值 '+m.margin.toFixed(3)+'。分数不代表概率。基础定位 · 128 × 128 评分网格，导出 384 × 384 掩码。'+m.device+(m.scaled?'。大图残差分支已缩放。':'');
- $('core').checked=$('extra').checked=true;hold=false;view.hidden=false;zoom(1);draw()
- }catch(e){error(e.message);view.hidden=!data}
- finally{busy=false;controls();$('empty').hidden=!!data;$('empty').textContent='点击重新选择图片';status(samples?'离线样例回放':'SDXL · GPU 已就绪')}
+ $('verdict').textContent=['未发现明显的 SDXL 编辑迹象','有可疑迹象，需要核对','发现疑似 SDXL 编辑迹象'][n];
+ const strength=100*m.editProbability;
+ $('meter').style.setProperty('--cut',100*m.alertProbabilityThreshold+'%');
+ $('scale').textContent='按原图与 SDXL 编辑图各占一半估算。整图预警线 '+(100*m.alertProbabilityThreshold).toFixed(1)+'%，结论还会参考局部检查。';
+ $('strength').textContent=strength<0.05?'<0.1':strength>=99.95?'>99.9':strength.toFixed(1);
+ $('fill').style.width=strength+'%';
+ $('panel').style.setProperty('--tone',m.alert?'#ac381f':'#096959');
+ $('panel').style.background=['#e5f4ec','#fff2d7','#ffebe6'][n];
+ $('note').textContent=[
+ '细小改动可能没被发现。'+(m.core+m.extra?'局部标记默认隐藏，可勾选查看。':''),
+ (m.alert?'整张图片看起来有变化，但局部检查没有确认。':'局部细节有异常，整张图片的检查没有确认。'),
+ '整张图片和局部细节都出现了异常。'
+ ][n]+(n?m.core?'建议先检查红色位置。':m.extra?'仅找到黄色斜纹标记的位置。':'暂时无法确定改动位置。':'');
+ $('screen').textContent=m.alert?'有可疑迹象':'未发现明显异常';
+ $('check').textContent=m.confirm?'有可疑迹象':'未发现明显异常';
+  $('tech').textContent=m.version+' · '+m.localization+' · '+m.peakMiB+' MiB · 整图检查分数 '+m.screen.toExponential(3)+'，阈值 '+m.threshold.toExponential(3)+'。局部检查采用'+m.route+'分支，距阈值 '+m.margin.toFixed(3)+'。原始分数经 Platt 校准得到上方概率，仅适用于相似的 SDXL 局部编辑场景，不能判断整图是否由 AI 生成。导出的黑白区域图为 384 × 384 像素。'+m.device+(m.scaled?'。大图残差分支已缩放。':'');
+ if(review?.available)$('tech').textContent+=' · Exp292-M 原图复核分数 '+review.score.toFixed(4)+'，阈值 '+review.threshold.toFixed(4)+'。此分数未经概率校准。';
+ $('core').checked=$('extra').checked=!!n;
+ $('alpha').value=55;hold=false;view.hidden=false;layerMode();
+ document.querySelectorAll('details').forEach(d=>d.open=false)
+ }catch(e){error((e.message.includes('图像解码')?'无法读取这张图片，请检查文件是否损坏，或换一张图片重试。':e.message)+(data?' 当前仍显示上一张图片。':''));view.hidden=!data}
+ finally{
+  busy=false;controls();$('wait').hidden=true;$('empty').hidden=!!data;
+  stage.classList.toggle('idle',!data);$('guide').hidden=!!data;
+  for(let id of ['tools','filebar','result'])$(id).hidden=!data;
+  $('pick').hidden=!data||!!samples;
+  if(data)zoom(1);status(samples?'示例回放':'可以检测')
+ }
 }
 $('supplement').onchange=()=>{
  initial=$('supplement').checked?fullPrediction:basePrediction;
@@ -84,18 +246,40 @@ function layerMode(){
  data=$('stable').checked?stableData:initial;
  mask=data.rendered||initial.rendered;
  $('pc').textContent=(data.meta.core*100).toFixed(2)+'%';$('pe').textContent=(data.meta.extra*100).toFixed(2)+'%';
- $('hint').textContent=$('stable').checked?'当前显示两次预测的交集，可能遗漏真实编辑。':'占比为预测面积。两层合并为宽覆盖，斜纹仅表示新增面积。';
- draw()
+ const any=data.meta.core+data.meta.extra>0;
+ $('layers').hidden=!any&&$('suppbox').hidden;
+ $('compare').hidden=!any&&!data.meta.review?.alert;
+ $('alpha').parentElement.hidden=!any;
+ $('savecore').disabled=!data.meta.core;
+ $('saveextra').disabled=!data.meta.extra;
+ for(const k of ['core','extra']){
+  $(k).disabled=!data.meta[k];
+  $(k).checked=!!data.meta[k]&&(data.meta.alert||data.meta.confirm);
+ }
+ $('hint').textContent=!any?($('stable').checked?'两次检查没有共同标记的位置。':'本次没有红黄标记。'):'百分比表示标记占整张图的面积，不代表被修改的概率。';
+ $('saved').textContent='';draw()
 }
 $('stable').onchange=layerMode;
+$('reviewToggle').onchange=()=>{$('saved').textContent='';draw()};
+const helpButton=$('help'), tip=$('principle');
+function showTip(open){
+ tip.hidden=!open;
+ helpButton.setAttribute('aria-expanded',String(open));
+}
+helpButton.onmouseenter=helpButton.onfocus=()=>showTip(true);
+helpButton.onclick=()=>showTip(true);
+helpButton.onblur=()=>showTip(false);
+$('verifybox').onmouseleave=()=>showTip(false);
+document.addEventListener('pointerdown',e=>{if(!helpButton.contains(e.target)&&!tip.contains(e.target))showTip(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')showTip(false)});
 $('verify').onclick=async()=>{
- if(busy||!initial)return;
- busy=true;controls();$('verify').disabled=true;$('repeat').textContent='正在对翻转图推理…';
+ showTip(false);
+ if(!ready||busy||!initial)return;
+ busy=true;controls();$('verify').disabled=true;$('repeat').textContent='正在进行增强复核…';
  try{
- const c=document.createElement('canvas');c.width=photo.width;c.height=photo.height;
- let x=c.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(photo,0,0);
- const file=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
- let second=await (await fetch('/detect',{method:'POST',headers:{'X-TraceView':'1'},body:file})).json();
+ const second=await (await fetch('/'+(sourceRequest.k||'detect'),{
+  method:'POST',headers:{'X-TraceView':'1','X-TraceView-Mirror':'1'},body:sourceRequest.file||null
+ })).json();
  if(second.error)throw Error(second.error);
  const pixels=async(src,flip)=>{
   let a=new Image();a.src=src;await a.decode();let t=document.createElement('canvas');t.width=t.height=384;let b=t.getContext('2d');
@@ -114,37 +298,44 @@ $('verify').onclick=async()=>{
   z.putImageData(image,0,0);stableData[k]=t.toDataURL();stableData.rendered[k]=make(t,k);stableData.meta[k]=count/(384*384)
  }
  $('verify').hidden=true;$('stablelabel').hidden=false;$('stable').checked=true;layerMode();
- $('repeat').textContent='翻转图筛查'+(m.alert?'检出':'未检出')+'，复核'+(m.confirm?'检出':'未检出')+'。上方整图判断沿用输入图。'
+ $('repeat').textContent='复核结果：'+(m.alert||m.confirm?'发现可疑迹象。':'未发现明显迹象。')+'上方结论来自第一次检查。'
  }catch(e){$('repeat').textContent=e.message}finally{busy=false;controls();$('verify').disabled=false}
 };
-function choose(f){if(f&&!samples){$('sample').value='';load('',f)}}
-$('pick').onclick=$('empty').onclick=()=>{if(!samples&&ready)$('file').click()};$('file').onchange=e=>{choose(e.target.files[0]);e.target.value=''};
+function choose(f){if(f&&!samples&&!busy){$('sample').value='';load('',f)}}
+$('pick').onclick=$('empty').onclick=()=>{if(!samples&&ready&&!busy)$('file').click()};$('file').onchange=e=>{choose(e.target.files[0]);e.target.value=''};
 $('sample').onchange=e=>{if(e.target.value)load(e.target.value)};
 window.ondragover=e=>{e.preventDefault();stage.classList.add('over')};window.ondragleave=()=>stage.classList.remove('over');window.ondrop=e=>{e.preventDefault();stage.classList.remove('over');choose(e.dataTransfer.files[0])};
 window.onpaste=e=>choose(e.clipboardData.files[0]);
-for(let id of ['alpha','extra','core'])$(id).oninput=draw;
+for(let id of ['alpha','extra','core'])$(id).oninput=()=>{$('saved').textContent='';draw()};
 $('plus').onclick=()=>zoom(scale*1.25);$('minus').onclick=()=>zoom(scale/1.25);$('zoom').onclick=()=>zoom(1);
-stage.onwheel=e=>{if(data){e.preventDefault();zoom(scale*(e.deltaY<0?1.2:1/1.2))}};
-stage.onpointerdown=e=>{if(data){drag=[e.clientX-dx,e.clientY-dy];stage.setPointerCapture(e.pointerId)}};
+stage.onwheel=e=>{if(data&&!busy){e.preventDefault();zoom(scale*(e.deltaY<0?1.2:1/1.2))}};
+stage.onpointerdown=e=>{if(data&&!busy){drag=[e.clientX-dx,e.clientY-dy];stage.setPointerCapture(e.pointerId)}};
 stage.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];zoom(scale)}};
 $('compare').onpointerdown=()=>{hold=true;draw()};window.onpointerup=window.onpointercancel=window.onblur=()=>{drag=null;if(hold){hold=false;draw()}};
+function exportMeta(){
+ return {...data.meta,interface:'1.5.0',source:$('name').textContent,showCore:$('core').checked,
+  showExtra:$('extra').checked,showReview:$('reviewToggle').checked,opacity:+$('alpha').value}
+}
 function download(n,url){let a=document.createElement('a');a.download='TraceView_'+Date.now()+'_'+n;a.href=url;a.click()}
 $('overlay').onclick=()=>download('overlay.png',view.toDataURL());
-$('json').onclick=()=>download('result.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...data.meta,source:$('name').textContent},null,2)));
+$('json').onclick=()=>download('result.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(exportMeta(),null,2)));
 for(let k of ['core','extra'])$('save'+k).onclick=()=>download(k+'.png',data[k]);
 $('save').onclick=async()=>{
  $('save').disabled=true;
  try{
- let obj={meta:{...data.meta,source:$('name').textContent,showCore:$('core').checked,showExtra:$('extra').checked,opacity:+$('alpha').value},core:data.core,extra:data.extra,overlay:view.toDataURL()};
+ let obj={meta:exportMeta(),core:data.core,extra:data.extra,overlay:view.toDataURL()};
  let ans=await (await fetch('/save',{method:'POST',headers:{'X-TraceView':'1'},body:JSON.stringify(obj)})).json();
  $('saved').textContent=ans.error||'已保存到 '+ans.path
  }catch(e){$('saved').textContent='保存失败，请检查本机服务。'}finally{controls()}
 };
-$('quit').onclick=async()=>{if(busy)return;stopped=true;ready=false;controls();status('已退出服务');$('quit').hidden=true;await fetch('/stop',{method:'POST',headers:{'X-TraceView':'1'}})};
+$('quit').onclick=async()=>{if(busy||!confirm('退出后需要重新启动 TraceView 才能继续检测。确定退出吗？'))return;stopped=true;ready=false;controls();status('已退出服务');$('quit').hidden=true;await fetch('/stop',{method:'POST',headers:{'X-TraceView':'1'}})};
 async function poll(){
  if(stopped)return;
- try{let x=await (await fetch('/status')).json();if(x.status==='error')throw Error('模型加载失败，请检查启动窗口。');ready=x.status==='ready';controls();if(ready){status('SDXL · GPU 已就绪');$('note').textContent='选择图片或开发样例。';return}status('加载模型中，首次约 1 分钟');setTimeout(poll,1200)}
- catch(e){error('请检查 TraceView 启动窗口并重新启动。');status('连接中断')}
+ try{let x=await (await fetch('/status')).json();if(stopped)return;if(x.status==='error')throw Error('模型加载失败，请检查启动窗口。');ready=x.status==='ready';controls();if(ready){status('可以检测');return}status('正在准备，首次约需 1 分钟');setTimeout(poll,1200)}
+ catch(e){error('请检查 TraceView 启动窗口并重新启动。');status('连接中断');$('action').textContent='请重新启动'}
 }
+$('compare').onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();hold=true;draw()}};
+$('compare').onkeyup=$('compare').onblur=()=>{hold=false;draw()};
+window.onresize=()=>{if(data)zoom(scale)};
 controls();if(samples){$('save').hidden=true;$('pick').hidden=$('quit').hidden=true;$('subtitle').textContent='真实推理记录回放 · 仅提供五个预置样例';$('sample').value='compressed';load('compressed')}else{$('sample').querySelector('[value=compressed]').remove();poll()}
 </script></html>

@@ -3,9 +3,19 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE.parent / "TGIF_Day6"
+DATA = Path(os.environ.get("TRACEVIEW_SAMPLES", HERE.parent / "TGIF_Day6"))
+import math
+
+CAL = json.loads((HERE / "calibration.json").read_text("utf8"))
+
+
+def probability(score):
+    z = CAL["slope"] * score + CAL["intercept"]
+    return 1 / (1 + math.exp(-max(-700, min(700, z))))
+
+
 lock = threading.Lock()
-MODE = "legacy-1.1" if os.getenv("TRACEVIEW_LEGACY") == "1" else "regions-1.2"
+MODE = "legacy-ui-1.5" if os.getenv("TRACEVIEW_LEGACY") == "1" else "regions-ui-1.5"
 status = "loading"
 worker = None
 samples = {}
@@ -134,6 +144,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(html, "text/html; charset=utf-8")
         if self.path == "/status":
             return self.send(dict(status=status, mode=MODE))
+        if self.path == "/TraceView.png":
+            return self.send((HERE / "TraceView.png").read_bytes(), "image/png")
         if self.path == "/favicon.ico":
             return self.send(b"", "image/x-icon")
         self.send_error(404)
@@ -195,10 +207,16 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(n)
             else:
                 raw = samples[self.path[1:]].read_bytes()
-            worker.stdin.write(base64.b64encode(raw) + b"\n")
+            mirror = self.headers.get("X-TraceView-Mirror") == "1"
+            worker.stdin.write((b"!" if mirror else b"") + base64.b64encode(raw) + b"\n")
             worker.stdin.flush()
             result = json.loads(read())
             if "meta" in result:
+                meta = result["meta"]
+                meta.update(interface="1.5.0", editProbability=probability(meta["screen"]),
+                            alertProbabilityThreshold=probability(meta["threshold"]),
+                            calibration="SDXL-FR Platt v1", editPrior=CAL["prior"])
+            if "meta" in result and not mirror and os.getenv("TRACEVIEW_AUDIT") == "1":
                 try:
                     diagnosis(raw, result)
                 except Exception:

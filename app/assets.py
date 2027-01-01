@@ -18,10 +18,15 @@ NEW = {
     "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth",
 }
 LEGACY = os.getenv("TRACEVIEW_LEGACY") == "1"
+REVIEW = WEIGHTS / "review.safetensors"
+REVIEW_HASH = "0ed00ee4d538276c9cbb5c6b0ea5798fc4e0ab82f6bdf1538d6288e37e693e7d"
 
 
 def check(legacy=LEGACY):
     errors = []
+    if not legacy and REVIEW.exists():
+        if hashlib.sha256(REVIEW.read_bytes()).hexdigest() != REVIEW_HASH:
+            errors.append("Checksum mismatch for optional weights/review.safetensors")
     for folder, group in [(WEIGHTS, "weights"), (EXTERNAL, "external")]:
         for name, expected in MANIFEST[group].items():
             if legacy and name in NEW:
@@ -42,4 +47,4 @@ def check(legacy=LEGACY):
 
 if __name__ == "__main__":
     check()
-    print("Verified all model assets")
+    print("Required assets verified. Exp292 review:", "enabled" if REVIEW.is_file() and not LEGACY else "off")

@@ -1,25 +1,22 @@
-# TraceView
+<img src="app/TraceView.png" width="72" alt="TraceView">
 
-**面向 SDXL 局部编辑的图像检测与定位工具** · [English summary](#english-summary)
+# TraceView SDXL · v1.5.0
 
-[![License](https://img.shields.io/badge/License-MITNC--1.0-9b2948)](LICENSE)
-![Python](https://img.shields.io/badge/Python-3.10-306998)
-![Runtime](https://img.shields.io/badge/PyTorch-CUDA-237667)
+单张图片输入，检查与 SDXL 局部编辑相似的痕迹，输出整图筛查、局部检查与两层定位掩码。图像解码和 GPU 推理在本机完成。适合研究与人工复核，不能据此鉴定真伪、归因到某个生成器或证明图片未经修改。
 
-给定一张图片，TraceView 分别回答两个问题。整张图有没有 SDXL 编辑迹象？哪些像素值得复核？推理时只需输入待检图片。浏览器界面在本机运行，可导出叠加预览、两层二值掩码和 JSON 检测记录。
+**此仓库提供推理源码、模型清单、验证记录与测试。** 项目训练权重独立保管，未提供公开下载。仅克隆仓库可运行源码检查，完整推理需已有项目权重、上游模型和 CUDA 环境。详见[模型清单](docs/models.md)。
 
-[快速开始](#快速开始) · [模型文件](docs/models.md) · [评测说明](docs/evaluation.md) · [版本记录](CHANGELOG.md)
+## 怎么读一次结果
 
-## 看懂检测结果
-
-| 输出 | 如何使用 |
+| 画面 | 解读 |
 | --- | --- |
-| 整图筛查 | 判断图像是否具有 SDXL 编辑迹象。分数与阈值的差值不等于编辑概率。 |
-| 局部复核 | 独立检查局部证据。两路结论不一致时，保留分歧供人工查看。 |
-| 红色精细定位区 | 优先检查这些位置。 |
-| 黄色斜纹区 | 仅显示额外区域。红黄并集为宽覆盖。翻转复核可只看两次预测的交集。 |
+| SDXL 编辑概率 | 整图分数经 [Platt 校准](docs/calibration.md)得到。参考数据中编辑与原图各半，预警线约 24.4%。日常图库的编辑比例可能远低于此。 |
+| 文字结论 | 整图和局部检查均阳性时提示疑似编辑。仅一项阳性时建议核对。两项均阴性仍可能漏检，已有标记默认隐藏。 |
+| 红区与黄色斜纹 | 红区是优先查看的精细层，红黄并集是宽覆盖层。面积百分比只反映标记大小。 |
+| 蓝框复核 · 可选 | Exp292-M 在首次输入上独立找出一个 64 × 64 像素窗口。安装权重后自动计算，过线后可勾选显示。蓝框不参与主判定、掩码或翻转交集。 |
+| 增强复核 | 服务端将首次输入按 EXIF 校正后水平翻转，再次推理并对齐红黄层。可只看共同标记，可能漏掉细小改动。整图概率保持首次结果。 |
 
-图片经过整体重建时，筛查可能报警却无法指出改动位置。面积小于 1% 的编辑尤其容易漏检。请勿单凭输出判定图片真伪或归责。
+支持拖入、粘贴或选择单帧图片。按住“看原图”暂时隐藏叠加层。保存结果会导出当前预览、两张黑白图及 JSON。蓝框坐标 `review.window_xywh` 以校正方向后的原始尺寸计，原点在左上角。蓝框只会绘制在勾选后的预览里。
 
 ## 快速开始
 
@@ -39,13 +36,15 @@ python app/assets.py
 python app/server.py
 ```
 
-浏览器将打开本地地址。等待 GPU 就绪后选择一张单帧 PNG、JPEG、WebP 或 BMP，文件上限 25 MB。结果默认留在页面内，点击保存后写入 `app/outputs/`。导出文件可能包含原图内容、设备名称和文件名，请检查后再分享。
+配置好环境后也可在 Windows 双击 `TraceView.cmd`。优先使用本目录的虚拟环境及资源，兼容同级 `TraceView-release` 的已有环境与外部模型。浏览器将打开本地地址。等待 GPU 就绪后选择一张单帧 PNG、JPEG、WebP 或 BMP，文件上限 25 MB。结果默认留在页面内，点击保存后写入 `app/outputs/`。导出文件可能包含原图内容、设备名称和文件名，请检查后再分享。
 
 ## 架构与技术路线
 
 ```mermaid
 flowchart TD
     A[单张图片] --> B[多尺度分割与 FUSED]
+    A --> M[可选的单图复核头]
+    M --> N[蓝框人工复核]
     A --> C[残差与压缩特征]
     B --> D[整图筛查]
     B --> E[局部证据复核]
@@ -82,6 +81,12 @@ flowchart TD
 
 以上为按原图 ID 分组的五折开发结果。该集合参与过选型，部署时重新拟合了排序器。表中数值不能代表发布权重的独立测试成绩或未知生成器表现。详见[评测与消融](docs/evaluation.md)。
 
+## 为什么保留两套输出
+
+整图筛查可以利用整图重建留下的痕迹，像素定位还要找到真正改动的位置。开发集上强制收紧轮廓虽能得到更高的平均 F1（0.5924），却让零重合从 27 张增至 45 张。因此产品使用有条件收紧，并保留宽覆盖层。
+
+Exp292-M 通过联合负例训练提高了同源窗口命中率，同时也增加了原图报警。后续候选在内部神经补纹原样图上有效，JPEG88 条件下无增益，未通过预设门槛。v1.5 保留已有主流程，将 M 单列为研究提示。主流程与蓝框没有合并评测，不承诺未知生成器泛化。见[取舍与证据](docs/review.md)。
+
 ## 回退到旧版
 
 退出正在运行的服务。在已激活的 PowerShell 环境中执行以下命令，旧模式只校验并加载 v1.1 所需文件。
@@ -101,11 +106,11 @@ python app/server.py
 python -m unittest discover -s tests -v
 ```
 
-当前版本为 **v1.2.0 · SDXL**。提交问题时请附运行环境及脱敏错误信息，避免上传私人图片。
+当前版本为 **v1.5.0 · SDXL**。提交问题时请附运行环境及脱敏错误信息，避免上传私人图片。
 
 ## English summary
 
-TraceView screens a single image for SDXL edits and highlights regions for manual review. It runs locally with PyTorch and CUDA. The two mask layers can be exported separately. See the [model inventory](docs/models.md) before starting the server. The reported scores are development estimates on SDXL only.
+TraceView screens a single image for SDXL edits and highlights regions for manual review. It runs locally with PyTorch and CUDA. The two mask layers can be exported separately. Project weights are not included. See the [model inventory](docs/models.md) before starting the server. The reported scores are development estimates on SDXL only.
 
 ## 许可与致谢
 

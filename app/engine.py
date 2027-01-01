@@ -19,7 +19,7 @@ os.environ.update(
     DO_NOT_TRACK="1",
     TORCHDYNAMO_DISABLE="1",
 )
-from assets import WEIGHTS as S, check, LEGACY
+from assets import WEIGHTS as S, check, LEGACY, REVIEW
 from safetensors.torch import load_file
 import backbone as fused
 import numpy as np
@@ -133,10 +133,14 @@ class Engine:
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA-enabled PyTorch required")
         self.localizer = None
+        self.reviewer = None
         if not LEGACY:
             from regions import Localizer
 
             self.localizer = Localizer()
+            if REVIEW.is_file():
+                from review import Reviewer
+                self.reviewer = Reviewer(REVIEW)
         self.ext = fused.build()
         self.fuser = load(head(), S / "head.safetensors")
         self.spatial = load(head(), S / "spatial.safetensors")
@@ -234,8 +238,17 @@ class Engine:
         if self.localizer is not None:
             strict, total, rule = self.localizer.predict(img, maps, total, strict)
             added = None
+        review = {"available": False, "reason": "legacy" if LEGACY else "not_installed"}
+        if self.reviewer is not None:
+            try:
+                review = self.reviewer.predict(img, self.localizer.tokens)
+            except torch.cuda.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                review = {"available": False, "reason": "out_of_memory"}
         meta = dict(
-            version="TraceView SDXL 1.1 (legacy)" if LEGACY else "TraceView SDXL 1.2",
+            version="TraceView SDXL 1.5",
+            primaryEngine="legacy 1.1" if LEGACY else "regions 1.2",
+            review=review,
             localization=rule,
             peakMiB=round(torch.cuda.max_memory_allocated() / 2**20),
             width=img.width,
@@ -256,8 +269,10 @@ class Engine:
         return meta, strict, total, added
 
 
-def analyze(model, raw):
+def analyze(model, raw, mirror=False):
     img = decode(raw)
+    if mirror:
+        img = ImageOps.mirror(img)
     meta, core, total, added = model.predict(img)
     mask = lambda m: png(Image.fromarray(m.astype("uint8") * 255))
     img.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
@@ -277,7 +292,8 @@ if __name__ == "__main__":
     print("@ready", flush=True)
     for line in sys.stdin.buffer:
         try:
-            payload = analyze(engine, base64.b64decode(line))
+            mirror = line.startswith(b"!")
+            payload = analyze(engine, base64.b64decode(line[1:] if mirror else line), mirror)
         except Exception as e:
             traceback.print_exc()
             torch.cuda.empty_cache()
